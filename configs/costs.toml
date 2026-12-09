@@ -1,0 +1,12 @@
+# Cost matrix for the routing decision (agent minutes per message). Placeholders, editable.
+# See docs/PROBLEM.md. The churn cost matrix lives in retention_campaign.toml.
+
+# A person reads the message and forwards it (today's process for every message).
+handoff_minutes = 2.0
+
+# The message goes to the wrong team automatically: that team reads it, sends it back,
+# and the customer waits longer. Counted as agent minutes, including a delay penalty.
+misroute_minutes = 6.0
+
+# Routed automatically to the right team: no triage time.
+correct_minutes = 0.0
