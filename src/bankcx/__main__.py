@@ -12,11 +12,25 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="bankcx", description="Retail-bank customer-service ML case study")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("download", help="download the public datasets (checksummed)")
-    sub.add_parser("train-router", help="TF-IDF + LinearSVC intent router")
-    sub.add_parser("train-transformer", help="optional DistilBERT fine-tune (needs requirements-transformer.txt)")
+    tr = sub.add_parser("train-router", help="TF-IDF + LinearSVC intent router")
+    tr.add_argument("--fast", action="store_true", help="skip the search; use fast_c / fast_threshold from the config")
+    tt = sub.add_parser("train-transformer", help="optional DistilBERT fine-tune on a GPU (notebooks/finetune_colab.ipynb)")
+    tt.add_argument("--seeds", type=int, nargs="+", help="override the seeds in configs/transformer.toml")
+    tt.add_argument("--smoke", action="store_true", help="tiny CPU code-path check; writes to --out")
+    tt.add_argument("--out", help="output folder for --smoke runs")
     sub.add_parser("train-churn", help="churn models, calibration choice, campaign backtest")
     sub.add_parser("explain-churn", help="SHAP figures for the churn model (needs shap)")
-    sub.add_parser("train-all", help="download + train-router + train-churn")
+    ta = sub.add_parser("train-all", help="download + train-router + train-churn")
+    ta.add_argument("--fast", action="store_true", help="router in fast mode")
+    sub.add_parser("experiments-routing", help="baseline ladder, CIs, paired tests, ablation, slices, behaviour")
+    sub.add_parser("experiments-churn", help="baseline ladder, seeds, CIs, ablation, slices, leakage audit, drift")
+    sub.add_parser("reproduce", help="regenerate every results file and the README tables from raw data")
+    sub.add_parser("verify-models", help="check freshly trained models reproduce the committed results/*.json")
+    sub.add_parser("latency", help="in-process model latency on this machine")
+    ls = sub.add_parser("latency-summary", help="turn a Locust stats CSV into results/latency_http.json")
+    ls.add_argument("--csv", required=True)
+    ls.add_argument("--users", type=int, required=True)
+    ls.add_argument("--duration", type=int, required=True)
     rp = sub.add_parser("report", help="write results tables into README.md / CLIENT_REPORT.md")
     rp.add_argument("--check", action="store_true", help="fail if the docs are out of date")
     sc = sub.add_parser("score-churn", help="batch churn scoring: CSV in, CSV out")
@@ -37,16 +51,42 @@ def main(argv: list[str] | None = None) -> int:
         from bankcx.routing import baseline
 
         print("training router ...")
-        baseline.train()
+        baseline.train(fast=getattr(a, "fast", False))
     if a.cmd in ("train-churn", "train-all"):
         from bankcx.churn import train
 
         print("training churn models ...")
         train.train()
     if a.cmd == "train-transformer":
+        from pathlib import Path
+
         from bankcx.routing import transformer
 
-        transformer.train()
+        transformer.train(seeds=a.seeds, smoke=a.smoke, out_root=Path(a.out) if a.out else None)
+    if a.cmd == "experiments-routing":
+        from bankcx.routing import experiments
+
+        experiments.run()
+    if a.cmd == "experiments-churn":
+        from bankcx.churn import experiments as churn_experiments
+
+        churn_experiments.run()
+    if a.cmd == "reproduce":
+        from bankcx.reproduce import main as reproduce_main
+
+        return reproduce_main()
+    if a.cmd == "verify-models":
+        from bankcx.reproduce import verify
+
+        return verify()
+    if a.cmd == "latency":
+        from bankcx.latency import measure_in_process
+
+        measure_in_process()
+    if a.cmd == "latency-summary":
+        from bankcx.latency import summarise_locust
+
+        summarise_locust(a.csv, a.users, a.duration)
     if a.cmd == "explain-churn":
         from bankcx.churn.explain import explain
 

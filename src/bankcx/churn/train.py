@@ -17,10 +17,12 @@ from sklearn.metrics import average_precision_score, brier_score_loss, log_loss,
 from sklearn.model_selection import StratifiedKFold, train_test_split  # noqa: E402
 
 from bankcx import config  # noqa: E402
+from bankcx.artifacts import log_run, write_meta  # noqa: E402
 from bankcx.churn import roi  # noqa: E402
 from bankcx.churn.model import CALIBRATION_METHODS, TARGET, ChurnModel, fit_calibrated, risk_band  # noqa: E402
 from bankcx.data import load_churn  # noqa: E402
 from bankcx.paths import FIGURES, METRICS, MODELS, ensure_dirs  # noqa: E402
+from bankcx.stats import paired_bootstrap  # noqa: E402
 
 MODEL_PATH = MODELS / "churn_model.joblib"
 KINDS = ("logreg", "lightgbm")
@@ -60,26 +62,33 @@ def variants():
     return [(k, m) for k in KINDS for m in CALIBRATION_METHODS]
 
 
-def cross_validate(train_df: pd.DataFrame, cfg: dict) -> dict:
-    """Mean and std of every metric for each (model, calibration) pair over stratified folds."""
+def cross_validate(train_df: pd.DataFrame, cfg: dict) -> tuple[dict, dict]:
+    """Mean and std of every metric for each (model, calibration) pair over stratified folds,
+    plus the out-of-fold predictions (aligned with train_df rows) used for the paired model choice."""
     skf = StratifiedKFold(cfg["cv_folds"], shuffle=True, random_state=cfg["seed"])
-    res = {f"{k}/{m}": [] for k, m in variants()}
+    res: dict[str, list] = {f"{k}/{m}": [] for k, m in variants()}
+    oof = {key: np.zeros(len(train_df)) for key in res}
     for tr_idx, va_idx in skf.split(train_df, train_df[TARGET]):
         tr, va = train_df.iloc[tr_idx], train_df.iloc[va_idx]
         for kind, method in variants():
-            res[f"{kind}/{method}"].append(scores(va[TARGET], fit_calibrated(kind, tr, cfg, method).predict_proba(va)))
+            p = fit_calibrated(kind, tr, cfg, method).predict_proba(va)
+            oof[f"{kind}/{method}"][va_idx] = p
+            res[f"{kind}/{method}"].append(scores(va[TARGET], p))
     summary = {}
     for key, folds in res.items():
         f = pd.DataFrame(folds)
-        summary[key] = {col: {"mean": float(f[col].mean()), "std": float(f[col].std())} for col in f.columns}
-    return summary
+        summary[key] = {col: {"mean": float(f[col].mean()), "std": float(f[col].std()), "folds": f[col].round(6).tolist()}
+                        for col in f.columns}
+    return summary, oof
 
 
-def choose(cv: dict) -> tuple[str, str]:
-    """Model family by CV PR-AUC (uncalibrated fits); then its calibration method by CV Brier score."""
-    kind = max(KINDS, key=lambda k: cv[f"{k}/none"]["pr_auc"]["mean"])
+def choose(cv: dict, oof: dict, y_train: np.ndarray) -> tuple[str, str, dict]:
+    """Ship gradient boosting only if it beats logistic regression on out-of-fold PR-AUC with the paired-bootstrap
+    95 % CI of the difference above 0 (docs/PROBLEM.md); otherwise the simpler model. Calibration: lowest CV Brier."""
+    test = paired_bootstrap(average_precision_score, y_train, oof["lightgbm/none"], oof["logreg/none"], strata=y_train)
+    kind = "lightgbm" if test["ci_low"] > 0 else "logreg"
     method = min(CALIBRATION_METHODS, key=lambda m: cv[f"{kind}/{m}"]["brier"]["mean"])
-    return kind, method
+    return kind, method, {"lightgbm_minus_logreg_oof_pr_auc": test}
 
 
 def group_check(test_df: pd.DataFrame, p: np.ndarray, contact: np.ndarray, column: str) -> list[dict]:
@@ -133,8 +142,8 @@ def train(cfg: dict | None = None, campaign: dict | None = None, df: pd.DataFram
     df = load_churn() if df is None else df
     train_df, test_df = split(df, cfg)
 
-    cv = cross_validate(train_df, cfg)
-    kind, method = choose(cv)
+    cv, oof = cross_validate(train_df, cfg)
+    kind, method, selection_test = choose(cv, oof, train_df[TARGET].to_numpy())
     best = f"{kind}/{method}"
     if verbose:
         for key, v in cv.items():
@@ -154,7 +163,9 @@ def train(cfg: dict | None = None, campaign: dict | None = None, df: pd.DataFram
                  "test_rows": int(len(test_df)), "excluded_features": cfg["excluded_features"]},
         "cv": cv,
         "selected_model": best,
-        "selection_rule": "model family by CV PR-AUC, then calibration method by CV Brier score",
+        "selection_rule": "LightGBM only if it beats logistic regression on out-of-fold PR-AUC (paired bootstrap, "
+                          "95 % CI above 0); calibration method by CV Brier score",
+        "selection_test": selection_test,
         "test": test,
         "test_capture": [top_k_capture(y, p, s) for s in (0.10, 0.20)],
         "risk_bands": pd.Series(risk_band(p, cfg)).value_counts().reindex(["high", "medium", "low"]).fillna(0).astype(int).to_dict(),
@@ -172,6 +183,9 @@ def train(cfg: dict | None = None, campaign: dict | None = None, df: pd.DataFram
     METRICS.mkdir(parents=True, exist_ok=True)
     (METRICS / "churn.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     joblib.dump(models[best], model_path)
+    write_meta(model_path, best, {"selection": out["selection_rule"], "excluded_features": cfg["excluded_features"],
+                                  "seed": cfg["seed"]}, test[best])
+    log_run("train-churn", {"selected": best, "seed": cfg["seed"]}, test[best])
     if make_plots:
         plots(test_df, {k: v for k, v in models.items() if k.startswith(kind) or k.endswith("/none")}, best, campaign, p)
     if verbose:

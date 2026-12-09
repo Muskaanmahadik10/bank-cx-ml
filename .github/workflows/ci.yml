@@ -10,6 +10,20 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: Ruff
+        run: ruff check .
+      - name: Mypy
+        run: mypy
+
   test:
     runs-on: ubuntu-latest
     strategy:
@@ -22,10 +36,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - run: pip install -r requirements-dev.txt
-      - name: Lint
-        run: ruff check .
-      - name: Tests (synthetic fixtures, no downloads)
+      - name: Unit tests, parity tests, docs-vs-results check (synthetic fixtures + committed results, no downloads)
         run: pytest --cov=bankcx --cov-report=xml --cov-report=term
+      - name: README / client report / model card tables match results/*.json
+        run: python -m bankcx report --check
       - name: Upload coverage
         if: matrix.python-version == '3.13'
         uses: codecov/codecov-action@v5
@@ -35,13 +49,39 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
+  smoke-train:
+    # Real data: data contract, a training run with the shipped settings, reproduction of the committed
+    # headline metrics, and CheckList behavioural tests on the freshly trained models.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: Download data (SHA-256 checked)
+        run: python -m bankcx download
+      - name: Data-contract tests
+        run: pytest tests/test_data.py
+      - name: Smoke training (shipped settings, no search)
+        run: |
+          start=$(date +%s)
+          python -m bankcx train-all --fast
+          echo "training took $(( $(date +%s) - start )) s"
+      - name: Trained models reproduce the committed results
+        run: python -m bankcx verify-models
+      - name: Behavioural tests (invariance, directional, minimum functionality)
+        run: pytest -m behavioral tests/test_behavioral.py
+
   docker:
     runs-on: ubuntu-latest
-    needs: test
+    needs: [test, smoke-train]
     steps:
       - uses: actions/checkout@v4
       - name: Build (downloads data and trains the models)
-        run: docker build -t bank-cx-ml:ci .
+        run: docker build --build-arg GIT_SHA=${{ github.sha }} -t bank-cx-ml:ci .
       - name: Start API
         run: |
           docker run -d --name api -p 8000:8000 bank-cx-ml:ci
@@ -55,5 +95,7 @@ jobs:
             -d '{"customers": [{"CreditScore": 600, "Geography": "Germany", "Age": 52, "Tenure": 3, "Balance": 120000, "NumOfProducts": 1, "HasCrCard": 1, "IsActiveMember": 0, "EstimatedSalary": 90000}]}' \
             | tee churn.json
           grep -q '"churn_probability"' churn.json
-      - name: Results in the README are reproduced by the build
-        run: docker exec api python -m bankcx report --check
+      - name: Models trained in the image reproduce the committed results and docs
+        run: |
+          docker exec api python -m bankcx verify-models
+          docker exec api python -m bankcx report --check

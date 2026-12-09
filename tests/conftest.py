@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from bankcx.churn.model import fit_calibrated
-from bankcx.routing.baseline import calibrated_pipeline
+from bankcx.routing.baseline import logreg_pipeline
 from bankcx.routing.service import RoutingService
 
 CHURN_CFG = {
@@ -73,7 +73,7 @@ def churn_df() -> pd.DataFrame:
 
 @pytest.fixture(scope="session")
 def tiny_router(text_df) -> RoutingService:
-    model = calibrated_pipeline(1.0).fit(text_df.text, text_df.intent)
+    model = logreg_pipeline(10.0).fit(text_df.text, text_df.intent)
     return RoutingService(model, threshold=0.3, name="tiny")
 
 
@@ -85,6 +85,7 @@ def tiny_churn(churn_df):
 @pytest.fixture
 def isolated_outputs(tmp_path, monkeypatch):
     """Redirect every metrics / figure / prediction write to a temp folder."""
+    import bankcx.artifacts as art
     import bankcx.churn.train as ct
     import bankcx.report as rp
     import bankcx.routing.baseline as rb
@@ -92,6 +93,7 @@ def isolated_outputs(tmp_path, monkeypatch):
     metrics, figures, reports = tmp_path / "metrics", tmp_path / "figures", tmp_path / "reports"
     for p in (metrics, figures, reports):
         p.mkdir()
+    monkeypatch.setattr(art, "METRICS", metrics)  # run log (results/runs.jsonl) must not grow during tests
     monkeypatch.setattr(rb, "METRICS", metrics)
     monkeypatch.setattr(rb, "REPORTS", reports)
     monkeypatch.setattr(ct, "METRICS", metrics)

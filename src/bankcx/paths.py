@@ -9,7 +9,7 @@ ROOT = Path(os.environ.get("BANKCX_HOME", Path(__file__).resolve().parents[2]))
 DATA_RAW = ROOT / "data" / "raw"
 MODELS = ROOT / "models"
 REPORTS = ROOT / "reports"
-METRICS = REPORTS / "metrics"
+METRICS = ROOT / "results"
 FIGURES = REPORTS / "figures"
 CONFIGS = ROOT / "configs"
 

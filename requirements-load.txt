@@ -1,0 +1,2 @@
+# Load test only (not needed to run the API): python -m locust -f loadtest/locustfile.py
+locust==2.48.0

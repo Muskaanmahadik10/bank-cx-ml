@@ -1,9 +1,13 @@
+"""The README / client report / model card tables come from results/*.json and nowhere else."""
+
+import json
+
 import pytest
 
 from bankcx import report
-from bankcx.churn import train as ct
-from bankcx.routing import baseline
-from tests.conftest import CAMPAIGN, CHURN_CFG, make_text_df
+from bankcx.paths import METRICS
+
+HAVE_RESULTS = all((METRICS / f"{n}.json").exists() for n in ("routing_experiments", "churn", "churn_experiments"))
 
 
 def test_marker_replacement_keeps_surrounding_text():
@@ -14,23 +18,41 @@ def test_marker_replacement_keeps_surrounding_text():
         report._replace("no markers", "RESULTS", "x")
 
 
-def test_tables_are_built_from_metrics(text_df, churn_df, tmp_path, isolated_outputs, monkeypatch):
-    baseline.train({"seed": 0, "cv_folds": 3, "svc_c_grid": [1.0], "target_automated_accuracy": 0.9},
-                   train_df=text_df, test_df=make_text_df(1, 1), model_path=tmp_path / "r.joblib", verbose=False)
-    ct.train(CHURN_CFG, CAMPAIGN, df=churn_df, model_path=tmp_path / "c.joblib", make_plots=False, verbose=False)
+def test_missing_results_stop_the_report(tmp_path, monkeypatch):
+    monkeypatch.setattr(report, "METRICS", tmp_path)
+    with pytest.raises(SystemExit):
+        report.build()
+
+
+@pytest.mark.skipif(not HAVE_RESULTS, reason="results/*.json not generated yet")
+def test_tables_are_built_from_committed_results(tmp_path, monkeypatch):
     results, keyfig, card = report.build()
-    assert "| TF-IDF + LinearSVC |" in results
-    assert "| DistilBERT" not in results  # optional run absent -> no row, nothing invented
-    assert "**(shipped)**" in results
-    assert "Break-even save rate" in results
+    rx = json.loads((METRICS / "routing_experiments.json").read_text(encoding="utf-8"))
+    # every ladder rung that ran appears with its CI; skipped rungs say so
+    for key in rx["order"]:
+        assert rx["ladder"][key]["label"] in results
+    assert "[" in results and "p " in results  # intervals and p-values, not bare numbers
+    assert "Ship criteria" in results
+    if not (METRICS / "routing_distilbert.json").exists():
+        assert "| 5 | DistilBERT" not in results  # nothing invented for a run that has not happened
+        assert "has not been done yet" in results
     assert "Message routing" in keyfig and "Campaign value" in keyfig
     assert "Gender (not a model input)" in card
 
     # --check passes on freshly written docs and fails on stale ones
     for name, tag in (("README.md", "RESULTS"), ("CLIENT_REPORT.md", "KEYFIGURES"), ("MODEL_CARD.md", "CARDMETRICS")):
         (tmp_path / name).write_text(f"x\n<!-- {tag}:START -->\nstale\n<!-- {tag}:END -->\n", encoding="utf-8")
+    (tmp_path / "figures").mkdir()
     monkeypatch.setattr(report, "ROOT", tmp_path)
+    monkeypatch.setattr(report, "FIGURES", tmp_path / "figures")
+    monkeypatch.setattr(report, "REPORTS", tmp_path)
     assert report.main(check=True) == 1
     assert report.main(check=False) == 0
     assert report.main(check=True) == 0
-    assert (isolated_outputs / "figures" / "routing_coverage_accuracy.png").exists()
+    assert (tmp_path / "figures" / "routing_cost_curve.png").exists()
+
+
+@pytest.mark.skipif(not HAVE_RESULTS, reason="results/*.json not generated yet")
+def test_committed_docs_match_results():
+    """Same gate as `python -m bankcx report --check` in CI."""
+    assert report.main(check=True) == 0

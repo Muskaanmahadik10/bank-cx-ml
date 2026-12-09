@@ -80,3 +80,35 @@ def per_class_f1(y_true, y_pred) -> pd.DataFrame:
         .sort_values("f1")
         .reset_index(drop=True)
     )
+
+
+def encode(labels, classes) -> np.ndarray:
+    index = {c: i for i, c in enumerate(classes)}
+    return np.array([index[x] for x in labels], dtype=np.int64)
+
+
+def macro_f1_int(y: np.ndarray, p: np.ndarray, k: int) -> float:
+    """Fast macro-F1 for integer labels 0..k-1 (classes absent from both y and p are skipped,
+    as in sklearn when labels are not given). Used inside bootstrap loops."""
+    cm = np.bincount(y * k + p, minlength=k * k).reshape(k, k)
+    tp = np.diag(cm).astype(float)
+    support, predicted = cm.sum(1), cm.sum(0)
+    present = (support + predicted) > 0
+    denom = support + predicted
+    f1 = np.divide(2 * tp, denom, out=np.zeros(k), where=denom > 0)
+    return float(f1[present].mean())
+
+
+def expected_minutes(confidence, correct, threshold: float, costs: dict) -> float:
+    """Mean agent minutes per message if messages with confidence >= threshold are routed automatically."""
+    confidence, correct = np.asarray(confidence, float), np.asarray(correct, bool)
+    auto = confidence >= threshold
+    per = np.where(auto, np.where(correct, costs["correct_minutes"], costs["misroute_minutes"]), costs["handoff_minutes"])
+    return float(per.mean())
+
+
+def pick_threshold_cost(confidence, correct, costs: dict) -> float:
+    """Threshold that minimises expected minutes (ties: the lower threshold, i.e. more automation)."""
+    grid = np.round(np.arange(0.0, 1.0001, 0.005), 3)
+    cost = np.array([expected_minutes(confidence, correct, t, costs) for t in grid])
+    return float(grid[int(np.argmin(cost))])

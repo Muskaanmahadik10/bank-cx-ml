@@ -62,12 +62,14 @@ def test_threshold_one_sends_everything_to_a_human(tiny_router):
 def test_train_pipeline_end_to_end(text_df, tmp_path, isolated_outputs):
     from tests.conftest import make_text_df
 
-    cfg = {"seed": 0, "cv_folds": 3, "svc_c_grid": [0.5, 1.0], "target_automated_accuracy": 0.9}
+    cfg = {"seed": 0, "cv_folds": 3, "model": "logreg", "logreg_c_grid": [3.0, 10.0]}
     out = baseline.train(cfg, train_df=text_df, test_df=make_text_df(1, seed=1),
                          model_path=tmp_path / "r.joblib", verbose=False)
-    assert out["best_c"] in cfg["svc_c_grid"]
+    assert out["best_c"] in cfg["logreg_c_grid"]
     assert out["test"]["macro_f1"] > 0.8
-    saved = json.loads((isolated_outputs / "metrics" / "routing_tfidf_linear_svc.json").read_text())
+    saved = json.loads((isolated_outputs / "metrics" / "routing_tfidf_logreg.json").read_text())
     assert saved["handoff"]["threshold"] == out["handoff"]["threshold"]
+    assert (isolated_outputs / "metrics" / "runs.jsonl").exists()  # run logged to the isolated folder
+    assert (tmp_path / "r.meta.json").exists()  # versioned artifact sidecar
     svc = baseline.load_service(tmp_path / "r.joblib")
     assert svc.route(["i lost my card"])[0]["intent"] == "lost_or_stolen_card"

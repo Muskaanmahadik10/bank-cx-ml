@@ -61,7 +61,7 @@ def test_missing_models_give_503(monkeypatch):
     import bankcx.api as api
 
     def boom():
-        raise FileNotFoundError(2, "missing", "models/router_tfidf_svc.joblib")
+        raise FileNotFoundError(2, "missing", "models/router_tfidf.joblib")
 
     monkeypatch.setattr(api, "_load_router", boom)
     r = TestClient(api.create_app()).post("/route", json={"queries": ["hi"]})

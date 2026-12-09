@@ -3,10 +3,24 @@
 seed = 42
 cv_folds = 5
 
-# LinearSVC regularisation values tried in cross-validation on the training split.
+# Shipped family: "logreg" or "svc". Logistic regression is shipped because the two tie in the ladder
+# (paired bootstrap and McNemar, results/routing_experiments.json) and docs/PROBLEM.md says to ship the
+# simpler model on a tie: it gives probabilities directly, with no calibration wrapper.
+model = "logreg"
+
+# C values tried by 5-fold CV macro-F1 on the training split. The full run picked C = 30, the top of the grid,
+# but the three values are within one CV standard deviation (0.898 / 0.899 / 0.901), so the grid was not widened.
+logreg_c_grid = [3.0, 10.0, 30.0]
 svc_c_grid = [0.25, 0.5, 1.0]
 
-# Queries whose confidence is below the threshold go to a human agent.
-# The threshold is the lowest one whose automatically routed slice reaches this accuracy
-# on out-of-fold training predictions (the test set is not used to pick it).
-target_automated_accuracy = 0.95
+# LinearSVC rung of the ladder (when it is not the shipped family): C = 1.0 was chosen by the CV above
+# in the first pass.
+svc_c = 1.0
+
+# The hand-off threshold minimises expected agent minutes (configs/costs.toml) on out-of-fold
+# training predictions; the test set is not used to pick it.
+
+# Fast mode (`train-router --fast`, CI smoke run and quick Docker builds) skips the search and uses
+# the values the full run chose. Update them if the full run chooses differently.
+fast_c = 30.0
+fast_threshold = 0.52

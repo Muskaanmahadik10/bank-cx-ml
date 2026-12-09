@@ -1,60 +1,96 @@
 # Results (generated)
 
-### 1. Query routing (Banking77 official test split, 3,080 queries, 77 intents)
+### 1. Query routing: Banking77 official test split (3,080 queries, 77 intents)
 
-| Model | Macro-F1 | Accuracy | Accuracy at 7-queue level | Hand-off threshold | Routed automatically | Accuracy of automatic routes |
+| Rung | Model | CV macro-F1 (5 folds) | Test macro-F1 [95 % CI] | Test accuracy [95 % CI] | Macro-F1, deduplicated test (2,824) | vs rung below: Δ macro-F1 [CI], p (bootstrap / McNemar) |
 |---|---|---|---|---|---|---|
-| TF-IDF + LinearSVC | 0.912 | 0.911 | 0.969 | 0.495 | 91.5 % | 95.2 % |
+| 1 | Majority class | 0.000 ± 0.000 | 0.000 [0.000, 0.000] | 0.013 [0.009, 0.017] | 0.000 [0.000, 0.000] | - |
+| 2 | Keyword rule (6 words per intent) | 0.413 ± 0.017 | 0.414 [0.397, 0.425] | 0.383 [0.367, 0.400] | 0.404 [0.387, 0.415] | +0.413 [+0.397, +0.424], p 0.002 / < 0.001 |
+| 3 | TF-IDF + LinearSVC (C=1, calibrated) | 0.900 ± 0.003 | 0.912 [0.901, 0.921] | 0.911 [0.902, 0.922] | 0.905 [0.894, 0.914] | +0.498 [+0.484, +0.514], p 0.002 / < 0.001 |
+| 3 | TF-IDF + logistic regression (C=30) - shipped | 0.901 ± 0.003 | 0.915 [0.904, 0.924] | 0.915 [0.905, 0.925] | 0.908 [0.897, 0.917] | +0.003 [-0.003, +0.008], p 0.256 / 0.268 |
+| 4 | Gradient boosting | - | not run | - | - | not run: boosted trees on ~150k sparse n-gram features x 77 classes are slow and not a standard choice for short-text intent detection |
 
-The hand-off threshold is the lowest confidence at which the automatically routed queries reach 95 % accuracy, chosen on training data only (out-of-fold for TF-IDF) and then applied to the test split. Queries below it go to a human. For TF-IDF, the queries it hands off would have been right only 47 % of the time.
+DistilBERT (rung 5) is trained on a Colab GPU with 5 seeds (`notebooks/finetune_colab.ipynb`); that run has not been done yet, so the ladder stops at the linear models.
 
-Most frequent confusions (TF-IDF, test split):
+Deduplication: 256 test queries (8.3 %) are near-copies of a training query (character n-gram cosine ≥ 0.97, see `docs/DATASET_CARD.md`); 25 are identical after normalisation.
 
-| True intent | Predicted as | Count | Share of that intent |
+**Hand-off to a person** (shipped model, threshold 0.520 chosen on out-of-fold training predictions to minimise expected agent minutes with misroute = 6 min, hand-off = 2 min):
+
+| Routed automatically | Accuracy of automatic routes | Expected minutes per message | Saved vs all-manual triage |
 |---|---|---|---|
-| verify_my_identity | why_verify_identity | 5 | 12 % |
-| card_acceptance | card_not_working | 4 | 10 % |
-| why_verify_identity | unable_to_verify_identity | 4 | 10 % |
-| pending_transfer | failed_transfer | 4 | 10 % |
-| top_up_failed | top_up_reverted | 4 | 10 % |
-| card_arrival | card_delivery_estimate | 3 | 8 % |
+| 91.2 % [90.1, 92.2] | 95.6 % [94.9, 96.4] | 0.42 [0.37, 0.46] | 1.58 [1.54, 1.63] min |
 
-Figures: `reports/figures/routing_coverage_accuracy.png`, `reports/figures/routing_queue_confusion.png`.
+**Ablation** (shipped classifier, one feature family removed; Δ vs full model on test macro-F1):
 
-### 2. Churn prediction (10,000 customers, churn rate 20.4 %; 8,000 for 5-fold CV, 2,000 hold-out)
+| Features | Macro-F1 [CI] | Δ vs full [CI] | p |
+|---|---|---|---|
+| word n-grams only | 0.893 [0.881, 0.903] | -0.022 [-0.029, -0.015] | 0.002 |
+| character n-grams only | 0.910 [0.899, 0.920] | -0.005 [-0.011, +0.001] | 0.138 |
+| word unigrams only | 0.896 [0.884, 0.905] | -0.019 [-0.027, -0.012] | 0.002 |
+| full (word 1-2 + char 2-5) | 0.915 [0.904, 0.924] | - | - |
 
-| Model / calibration | CV ROC-AUC | CV PR-AUC | CV Brier | CV ECE | Hold-out ROC-AUC | Hold-out PR-AUC | Hold-out Brier |
+**Behavioural tests** (CheckList; 300 random test queries per perturbation; share whose predicted intent does not change):
+
+| Typo | Casing | Punctuation | Contraction / politeness rewrite | All | Minimum-functionality cases |
+|---|---|---|---|---|---|
+| 90.0 % [86.7, 93.3] | 100.0 % [100.0, 100.0] | 98.7 % [97.3, 99.7] | 99.3 % [98.3, 100.0] | 97.0 % [96.0, 98.0] | 28/30 |
+
+### 2. Churn prediction (10,000 customers, 20.4 % churn; 8,000 for 5-fold CV, 2,000 hold-out scored once)
+
+| Rung | Model | CV PR-AUC | Hold-out PR-AUC [95 % CI] | Hold-out ROC-AUC [CI] | Recall at 10 % false alarms [CI] | Brier [CI] | vs rung below: Δ PR-AUC [CI], p |
 |---|---|---|---|---|---|---|---|
-| logreg / no calibration | 0.846 ± 0.011 | 0.669 ± 0.016 | 0.1084 | 0.0185 | 0.847 | 0.682 | 0.1066 |
-| logreg / Platt (sigmoid) | 0.846 ± 0.011 | 0.667 ± 0.016 | 0.1087 | 0.0222 | 0.847 | 0.682 | 0.1066 |
-| logreg / isotonic | 0.844 ± 0.010 | 0.636 ± 0.016 | 0.1099 | 0.0267 | 0.845 | 0.657 | 0.1054 |
-| lightgbm / no calibration **(shipped)** | 0.863 ± 0.009 | 0.700 ± 0.023 | 0.1023 | 0.0194 | 0.863 | 0.714 | 0.1002 |
-| lightgbm / Platt (sigmoid) | 0.860 ± 0.009 | 0.697 ± 0.021 | 0.1032 | 0.0183 | 0.858 | 0.706 | 0.1022 |
-| lightgbm / isotonic | 0.859 ± 0.010 | 0.667 ± 0.018 | 0.1040 | 0.0228 | 0.857 | 0.677 | 0.1022 |
+| 1 | Majority (base rate for everyone) | 0.204 ± 0.000 | 0.203 [0.203, 0.203] | 0.500 [0.500, 0.500] | 0.000 [0.000, 0.000] | 0.1621 [0.1621, 0.1621] | - |
+| 2 | Hand-written rule (3 flags) | 0.422 ± 0.027 | 0.412 [0.377, 0.448] | 0.731 [0.706, 0.758] | 0.248 [0.209, 0.287] | n/a (score) | +0.208 [+0.174, +0.244], p 0.002 |
+| 3 | Logistic regression (splines, one-hot) | 0.669 ± 0.016 | 0.682 [0.641, 0.720] | 0.847 [0.824, 0.869] | 0.622 [0.563, 0.678] | 0.1066 [0.0994, 0.1137] | +0.270 [+0.232, +0.306], p 0.002 |
+| 4 | LightGBM (lightgbm/none) - shipped | 0.700 ± 0.023 | 0.714 [0.675, 0.750] | 0.863 [0.841, 0.884] | 0.634 [0.587, 0.686] | 0.1002 [0.0932, 0.1074] | +0.032 [+0.014, +0.051], p 0.002 |
 
-Selection rule: model family by CV PR-AUC, then calibration method by CV Brier score. Gender is not a model input. On the hold-out set, the 10 % of customers with the highest score contain 42 % of all leavers (lift 4.2x); the top 20 % contain 63 %.
+Model choice (before the hold-out was scored): LightGBM minus logistic regression on out-of-fold PR-AUC +0.032 [+0.023, +0.040], p 0.002, so LightGBM ships. Five LightGBM seeds: hold-out PR-AUC 0.711 ± 0.002, ROC-AUC 0.862 ± 0.001. Calibration options (none / Platt / isotonic) were compared in CV; none of them improved the CV Brier score, so no calibrator is used (hold-out ECE 0.012 [0.012, 0.030]; bootstrap ECE is biased upward, hence the point estimate at the bottom of its interval).
 
 Largest drivers by mean |SHAP| (hold-out): NumOfProducts (0.78), Age (0.78), IsActiveMember (0.37), Balance (0.24), Geography (0.22).
 
+**Ablation** (LightGBM refitted without the listed inputs; Δ hold-out PR-AUC vs full model):
+
+| Removed | PR-AUC [CI] | Δ vs full [CI] | p |
+|---|---|---|---|
+| Age | 0.561 [0.516, 0.606] | -0.153 [-0.186, -0.117] | 0.002 |
+| Geography | 0.683 [0.645, 0.722] | -0.030 [-0.044, -0.017] | 0.002 |
+| IsActiveMember | 0.670 [0.629, 0.711] | -0.044 [-0.062, -0.024] | 0.002 |
+| NumOfProducts | 0.581 [0.538, 0.627] | -0.132 [-0.164, -0.101] | 0.002 |
+| Balance | 0.682 [0.642, 0.721] | -0.032 [-0.045, -0.019] | 0.002 |
+| weak features (CreditScore, Tenure, HasCrCard, EstimatedSalary) | 0.712 [0.673, 0.750] | -0.002 [-0.011, +0.008] | 0.750 |
+| possibly post-event (Balance, NumOfProducts, IsActiveMember) | 0.475 [0.432, 0.523] | -0.239 [-0.277, -0.200] | 0.002 |
+
 ### 3. Retention campaign on the hold-out set (budget EUR 20,000, placeholder assumptions)
 
-Assumptions (all editable in `configs/retention_campaign.toml`): contact EUR 15, offer EUR 100 accepted by 60 %, save rate 20 %, customer value over 2 years = EUR 50 + 0.5 % of balance + EUR 15 per product, per year.
+Assumptions (`configs/retention_campaign.toml`): contact EUR 15, offer EUR 100 accepted by 60 %, save rate 20 %, value = 2 years × (EUR 50 + 0.5 % of balance + EUR 15 per product).
 
-| Who gets contacted | Contacted | Leavers reached | Cost | Net benefit | ROI |
-|---|---|---|---|---|---|
-| model: expected net value | 266 | 179 | EUR 19,950 | EUR 30,741 | 1.54 |
-| model: churn probability only | 266 | 203 | EUR 19,950 | EUR 24,252 | 1.22 |
-| rule: inactive members, highest balance first | 266 | 80 | EUR 19,950 | EUR 6,522 | 0.33 |
-| upper bound: knows who will leave | 266 | 266 | EUR 19,950 | EUR 56,680 | 2.84 |
-| random contact (mean of 200 draws) | 266 | 54 | EUR 19,950 | -EUR 8,595 | -0.43 |
+| Who gets contacted | Contacted | Leavers reached | Cost | Net benefit |
+|---|---|---|---|---|
+| model: expected net value | 266 | 179 | EUR 19,950 | EUR 30,741 |
+| model: churn probability only | 266 | 203 | EUR 19,950 | EUR 24,252 |
+| rule: inactive members, highest balance first | 266 | 80 | EUR 19,950 | EUR 6,522 |
+| upper bound: knows who will leave | 266 | 266 | EUR 19,950 | EUR 56,680 |
+| random contact (mean of 200 draws) | 266 | 54 | EUR 19,950 | -EUR 8,595 |
 
-Break-even save rate for the model's plan: 3 %. Net benefit as the save rate changes (same budget):
+Uncertainty (1,000 bootstrap resamples of the hold-out customers, plan re-made each time): model plan net benefit EUR 30,741 [EUR 25,275, EUR 35,990]; gain over random contact of the same size EUR 39,372 [EUR 33,641, EUR 44,858]. Break-even save rate: 3 %. The save rate is an assumption, not a measurement.
 
-| Save rate | Model plan | Random contact |
+### 4. Leakage, drift and serving
+
+- **Leakage audit:** identifiers carry no signal (single-feature ROC-AUC RowNumber 0.507, CustomerId 0.508, out-of-fold surname encoding 0.478). Balance, NumOfProducts and IsActiveMember have no timestamp and may be recorded after a customer decided to leave (all 60 customers with 4 products left). Without them PR-AUC is 0.475 [0.432, 0.523]: most of the model's strength depends on features whose timing cannot be checked in this dataset.
+- **Drift stand-in** (no dates in the data): trained on France + Spain only, ROC-AUC 0.854 [0.827, 0.879] on France + Spain vs 0.784 [0.739, 0.825] on Germany, where it predicts 20.4 % churn against 30.0 % actual. Balance PSI 1.90 (> 0.2) would trigger the retraining rule in the model card.
+- **Latency** on 11th Gen Intel(R) Core(TM) i3-1115G4 @ 3.00GHz (4 logical CPUs), model only: routing one message p50 2.8 ms / p95 5.2 ms; churn score + reasons for one customer p50 28.4 ms / p95 49.8 ms.
+- **HTTP under load** (Locust, 10 users for 60 s, uvicorn, 1 worker, same machine as the load generator): /churn-score (1 customer): p50 270 ms, p95 1300 ms, 9 req/s, 0 failures; /route (1 message): p50 37 ms, p95 230 ms, 24 req/s, 0 failures. Most of the HTTP time under load is queueing: one worker, and the load generator shares the same 2-core CPU. Model-only times are in the line above.
+
+### 5. Ship criteria (fixed in `docs/PROBLEM.md` before the final runs)
+
+| Criterion | Measured | Status |
 |---|---|---|
-| 5 % | EUR 67 | -EUR 17,111 |
-| 10 % | EUR 7,374 | -EUR 14,272 |
-| 20 % | EUR 30,741 | -EUR 8,595 |
-| 30 % | EUR 56,087 | -EUR 2,917 |
-
-Figures: `reports/figures/churn_reliability.png`, `reports/figures/churn_campaign_budget.png`, `reports/figures/churn_shap_importance.png`, `reports/figures/churn_shap_beeswarm.png`.
+| R1 beats keyword rule and the other linear model outside the CI, else ship the simpler | tfidf_linear_svc minus keyword rule +0.498 [+0.484, +0.514]; shipped minus tfidf_linear_svc +0.003 [-0.003, +0.008] (tie -> simpler model shipped) | met |
+| R2 expected minutes per message below all-manual (CI upper end) | 0.42 [0.37, 0.46] vs 2.0 | met |
+| R3 accuracy of automatic routes, CI lower end >= 90 % | 95.6 % [94.9, 96.4] | met |
+| R4 invariance >= 85 % and minimum functionality >= 90 % | invariance 97.0 % [96.0, 98.0]; MFT 28/30 | met |
+| R5 transformer adopted only if better outside the CI | Colab run not done yet | not evaluated |
+| C1 beats majority and rule outside the CI; boosting over LR only if better outside the CI | vs rule +0.270 [+0.232, +0.306] (LR); LightGBM minus LR: out-of-fold +0.032 [+0.023, +0.040], hold-out +0.032 [+0.014, +0.051] | met |
+| C2 calibration: hold-out ECE <= 0.03 | 0.012 [0.012, 0.030] | met |
+| C3 campaign net benefit CI above 0 and above random contact | EUR 30,741 [EUR 25,275, EUR 35,990]; minus random EUR 39,372 [EUR 33,641, EUR 44,858] | met |
+| C4 leakage audit: no identifier leaks; post-event suspects flagged and ablated | identifiers AUC <= 0.508, surname 0.478; 3 features flagged, removing them -0.239 [-0.277, -0.200] PR-AUC | met |

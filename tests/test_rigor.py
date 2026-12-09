@@ -1,0 +1,76 @@
+"""Unit tests for the rigor tooling: dedup, baselines, PSI, CheckList perturbations."""
+
+import random
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from bankcx.churn.experiments import psi, recall_at_fpr, rule_score
+from bankcx.routing import behavior
+from bankcx.routing.baselines import KeywordRule, MajorityClass
+from bankcx.routing.dedup import dedup_report, normalise
+from bankcx.routing.queues import INTENT_TO_QUEUE
+
+
+def test_normalise_ignores_case_and_punctuation():
+    assert normalise("  Where IS my card?!  ") == "where is my card"
+
+
+def test_dedup_flags_copies_and_keeps_new_text():
+    train = pd.DataFrame({"text": ["where is my card", "what is the exchange rate today"], "intent": ["card_arrival", "exchange_rate"]})
+    test = pd.DataFrame({"text": ["Where is my card?", "i want to close my account"], "intent": ["card_arrival", "terminate_account"]})
+    keep, info = dedup_report(train, test)
+    assert keep.tolist() == [False, True]
+    assert info["exact_duplicates_after_normalisation"] == 1 and info["near_duplicates"] == 1
+    assert info["near_duplicates_with_same_label"] == 1.0
+
+
+def test_majority_and_keyword_rule(text_df):
+    assert set(MajorityClass().fit(text_df.text, text_df.intent).predict(["anything"])) <= set(text_df.intent)
+    rule = KeywordRule(k=4).fit(text_df.text, text_df.intent)
+    assert len(rule.keywords_) == text_df.intent.nunique()
+    assert rule.predict(["what exchange rate do you use"])[0] == "exchange_rate"
+    assert rule.predict(["zzz qqq"])[0] == rule.majority_  # no keyword hit -> majority intent
+
+
+def test_psi_zero_for_same_distribution_and_large_for_shift():
+    rng = np.random.default_rng(0)
+    a = pd.Series(rng.normal(0, 1, 5000))
+    assert psi(a, pd.Series(rng.normal(0, 1, 5000))) < 0.02
+    assert psi(a, pd.Series(rng.normal(1.5, 1, 5000))) > 0.2
+    cats = pd.Series(["France"] * 50 + ["Spain"] * 50)
+    assert psi(cats, cats) == pytest.approx(0.0, abs=1e-9)
+
+
+def test_churn_rule_and_recall_at_fpr(churn_df):
+    s = rule_score(churn_df)
+    assert set(np.unique(s)) <= {0.0, 1.0, 2.0, 3.0}
+    y = np.r_[np.ones(10), np.zeros(90)]
+    assert recall_at_fpr(y, np.r_[np.ones(10), np.zeros(90)]) == 1.0
+
+
+def test_mft_labels_are_real_intents():
+    assert len(behavior.MFT_CASES) >= 20
+    assert {e for _, e in behavior.MFT_CASES} <= set(INTENT_TO_QUEUE)
+
+
+@pytest.mark.parametrize("name", list(behavior.PERTURBATIONS))
+def test_perturbations_are_deterministic_and_small(name):
+    fn = behavior.PERTURBATIONS[name]
+    text = "I can't find where my new card is"
+    a, b = fn(text, random.Random(3)), fn(text, random.Random(3))
+    assert a == b
+    assert normalise(a).replace(" ", "") != "" and abs(len(a) - len(text)) <= 20
+
+
+def test_typo_swaps_two_adjacent_letters():
+    out = behavior.typo("where is my card", random.Random(0))
+    assert out != "where is my card" and sorted(out) == sorted("where is my card")
+
+
+@pytest.mark.behavioral
+def test_invariance_runner_on_tiny_router(tiny_router, text_df):
+    res = behavior.invariance(tiny_router.model.predict, text_df.text, n_per_type=40)
+    assert set(res) == set(behavior.PERTURBATIONS)
+    assert np.mean(res["casing"]["unchanged"]) >= 0.9  # char n-grams + lowercasing make casing nearly irrelevant

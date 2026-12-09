@@ -1,0 +1,602 @@
+{
+  "dedup": {
+    "cosine_cut": 0.97,
+    "test_rows": 3080,
+    "exact_duplicates_after_normalisation": 25,
+    "near_duplicates": 256,
+    "near_duplicate_share": 0.08311688311688312,
+    "near_duplicates_with_same_label": 0.9765625,
+    "deduplicated_test_rows": 2824,
+    "duplicates_within_train": 31
+  },
+  "ladder": {
+    "majority": {
+      "label": "Majority class",
+      "rung": 1,
+      "note": "",
+      "cv_macro_f1": {
+        "mean": 0.0004766553783569608,
+        "std": 6.0523038383687755e-06,
+        "folds": [
+          0.0004715598434931114,
+          0.00048406718342961603,
+          0.00048406718342961603,
+          0.0004717913407162303,
+          0.0004717913407162303
+        ]
+      },
+      "test": {
+        "macro_f1": {
+          "value": 0.000333000333000333,
+          "ci_low": 0.00024207245178618615,
+          "ci_high": 0.0004393946302659995,
+          "n_boot": 1000
+        },
+        "accuracy": {
+          "value": 0.012987012987012988,
+          "ci_low": 0.009407467532467533,
+          "ci_high": 0.017207792207792207,
+          "n_boot": 1000
+        },
+        "macro_f1_dedup": {
+          "value": 0.00031797513434449426,
+          "ci_low": 0.00021888224135415145,
+          "ci_high": 0.0004163084302457125,
+          "n_boot": 1000
+        },
+        "accuracy_dedup": {
+          "value": 0.012393767705382436,
+          "ci_low": 0.0084985835694051,
+          "ci_high": 0.016288951841359773,
+          "n_boot": 1000
+        }
+      }
+    },
+    "keyword_rule": {
+      "label": "Keyword rule (6 words per intent)",
+      "rung": 2,
+      "note": "keywords picked by log-odds on training counts",
+      "cv_macro_f1": {
+        "mean": 0.41291728050886095,
+        "std": 0.01723250336844521,
+        "folds": [
+          0.41353781151140295,
+          0.4393504944069945,
+          0.3882338853034726,
+          0.4210492062913337,
+          0.40241500503110145
+        ]
+      },
+      "test": {
+        "macro_f1": {
+          "value": 0.41368586545982006,
+          "ci_low": 0.3972811015596886,
+          "ci_high": 0.4248331067463869,
+          "n_boot": 1000
+        },
+        "accuracy": {
+          "value": 0.3834415584415584,
+          "ci_low": 0.3665422077922078,
+          "ci_high": 0.4000081168831169,
+          "n_boot": 1000
+        },
+        "macro_f1_dedup": {
+          "value": 0.4040623458940945,
+          "ci_low": 0.3867999897286642,
+          "ci_high": 0.41505552426419556,
+          "n_boot": 1000
+        },
+        "accuracy_dedup": {
+          "value": 0.3757082152974504,
+          "ci_low": 0.3565775495750708,
+          "ci_high": 0.3944759206798867,
+          "n_boot": 1000
+        }
+      }
+    },
+    "tfidf_linear_svc": {
+      "label": "TF-IDF + LinearSVC (C=1, calibrated)",
+      "rung": 3,
+      "note": "C chosen by 5-fold CV in the first pass; CV score is for the uncalibrated SVC",
+      "cv_macro_f1": {
+        "mean": 0.9000658941134697,
+        "std": 0.002653676845527061,
+        "folds": [
+          0.9051865140349991,
+          0.9000367839680613,
+          0.8988126435962693,
+          0.8979860562189805,
+          0.8983074727490388
+        ]
+      },
+      "test": {
+        "macro_f1": {
+          "value": 0.9115316790720397,
+          "ci_low": 0.9005483341087418,
+          "ci_high": 0.9210822614014188,
+          "n_boot": 1000
+        },
+        "accuracy": {
+          "value": 0.9113636363636364,
+          "ci_low": 0.9016233766233767,
+          "ci_high": 0.922077922077922,
+          "n_boot": 1000
+        },
+        "macro_f1_dedup": {
+          "value": 0.905297575936738,
+          "ci_low": 0.8935800422163502,
+          "ci_high": 0.9140782304015573,
+          "n_boot": 1000
+        },
+        "accuracy_dedup": {
+          "value": 0.9050991501416431,
+          "ci_low": 0.8944670679886686,
+          "ci_high": 0.9153682719546742,
+          "n_boot": 1000
+        }
+      }
+    },
+    "tfidf_logreg": {
+      "label": "TF-IDF + logistic regression (C=30) - shipped",
+      "rung": 3,
+      "note": "C chosen by 5-fold CV; native probabilities",
+      "cv_macro_f1": {
+        "mean": 0.9009529015130872,
+        "std": 0.003263840152910339,
+        "folds": [
+          0.9011540010578047,
+          0.8974578427642386,
+          0.9038863606250557,
+          0.8971121303260645,
+          0.9051541727922723
+        ]
+      },
+      "test": {
+        "macro_f1": {
+          "value": 0.9148531878431938,
+          "ci_low": 0.9039752287576952,
+          "ci_high": 0.9240589511111821,
+          "n_boot": 1000
+        },
+        "accuracy": {
+          "value": 0.9146103896103897,
+          "ci_low": 0.9048701298701298,
+          "ci_high": 0.9246753246753247,
+          "n_boot": 1000
+        },
+        "macro_f1_dedup": {
+          "value": 0.9084334610938135,
+          "ci_low": 0.8968670978009641,
+          "ci_high": 0.916990014570514,
+          "n_boot": 1000
+        },
+        "accuracy_dedup": {
+          "value": 0.90828611898017,
+          "ci_low": 0.898371104815864,
+          "ci_high": 0.9178470254957507,
+          "n_boot": 1000
+        }
+      }
+    },
+    "gradient_boosting": {
+      "label": "Gradient boosting",
+      "rung": 4,
+      "skipped": true,
+      "note": "not run: boosted trees on ~150k sparse n-gram features x 77 classes are slow and not a standard choice for short-text intent detection"
+    }
+  },
+  "order": [
+    "majority",
+    "keyword_rule",
+    "tfidf_linear_svc",
+    "tfidf_logreg"
+  ],
+  "comparisons": {
+    "keyword_rule_vs_majority": {
+      "macro_f1_diff": {
+        "diff": 0.41335286512681974,
+        "ci_low": 0.396899090940749,
+        "ci_high": 0.42442635466178247,
+        "p_value": 0.002,
+        "n_boot": 1000
+      },
+      "mcnemar": {
+        "a_right_b_wrong": 1145,
+        "a_wrong_b_right": 4,
+        "p_value": 0.0
+      }
+    },
+    "tfidf_linear_svc_vs_keyword_rule": {
+      "macro_f1_diff": {
+        "diff": 0.49784581361221963,
+        "ci_low": 0.4843944806380961,
+        "ci_high": 0.5139132560179464,
+        "p_value": 0.002,
+        "n_boot": 1000
+      },
+      "mcnemar": {
+        "a_right_b_wrong": 1644,
+        "a_wrong_b_right": 18,
+        "p_value": 0.0
+      }
+    },
+    "tfidf_logreg_vs_tfidf_linear_svc": {
+      "macro_f1_diff": {
+        "diff": 0.0033215087711541136,
+        "ci_low": -0.0025347753069053847,
+        "ci_high": 0.008489951083244312,
+        "p_value": 0.256,
+        "n_boot": 1000
+      },
+      "mcnemar": {
+        "a_right_b_wrong": 38,
+        "a_wrong_b_right": 28,
+        "p_value": 0.2678116648465871
+      }
+    }
+  },
+  "handoff": {
+    "tfidf_logreg": {
+      "threshold": 0.52,
+      "coverage": {
+        "value": 0.912012987012987,
+        "ci_low": 0.900974025974026,
+        "ci_high": 0.9217532467532468,
+        "n_boot": 1000
+      },
+      "automated_accuracy": {
+        "value": 0.9562121751512994,
+        "ci_low": 0.9487804441034904,
+        "ci_high": 0.9637357152553521,
+        "n_boot": 1000
+      },
+      "expected_minutes": {
+        "value": 0.4155844155844156,
+        "ci_low": 0.370762987012987,
+        "ci_high": 0.461038961038961,
+        "n_boot": 1000
+      },
+      "minutes_saved_vs_all_manual": {
+        "value": 1.5844155844155843,
+        "ci_low": 1.5389610389610389,
+        "ci_high": 1.6292370129870128,
+        "n_boot": 1000
+      },
+      "all_manual_minutes": 2.0
+    }
+  },
+  "ablation": {
+    "word n-grams only": {
+      "macro_f1": {
+        "value": 0.8928612677548239,
+        "ci_low": 0.8814148647955868,
+        "ci_high": 0.9027523582062379,
+        "n_boot": 1000
+      },
+      "delta_vs_full": {
+        "diff": -0.02199192008836992,
+        "ci_low": -0.029429010975803638,
+        "ci_high": -0.015131860257561771,
+        "p_value": 0.002,
+        "n_boot": 1000
+      }
+    },
+    "character n-grams only": {
+      "macro_f1": {
+        "value": 0.9102542674780442,
+        "ci_low": 0.8989052312723069,
+        "ci_high": 0.9201171352094878,
+        "n_boot": 1000
+      },
+      "delta_vs_full": {
+        "diff": -0.004598920365149639,
+        "ci_low": -0.01053741330393555,
+        "ci_high": 0.0013705918096263664,
+        "p_value": 0.138,
+        "n_boot": 1000
+      }
+    },
+    "word unigrams only": {
+      "macro_f1": {
+        "value": 0.8955321442947745,
+        "ci_low": 0.8840828722062426,
+        "ci_high": 0.9053345229752516,
+        "n_boot": 1000
+      },
+      "delta_vs_full": {
+        "diff": -0.019321043548419348,
+        "ci_low": -0.026958579034054152,
+        "ci_high": -0.012313366941940213,
+        "p_value": 0.002,
+        "n_boot": 1000
+      }
+    },
+    "full (word 1-2 + char 2-5)": {
+      "macro_f1": {
+        "value": 0.9148531878431938,
+        "ci_low": 0.9039752287576952,
+        "ci_high": 0.9240589511111821,
+        "n_boot": 1000
+      }
+    }
+  },
+  "slices": {
+    "queue": {
+      "account_and_identity": {
+        "n": 320,
+        "accuracy": {
+          "value": 0.946875,
+          "ci_low": 0.921875,
+          "ci_high": 0.96875,
+          "n_boot": 1000
+        }
+      },
+      "cards": {
+        "n": 840,
+        "accuracy": {
+          "value": 0.9130952380952381,
+          "ci_low": 0.8928571428571429,
+          "ci_high": 0.9309821428571429,
+          "n_boot": 1000
+        }
+      },
+      "fraud_and_security": {
+        "n": 240,
+        "accuracy": {
+          "value": 0.9291666666666667,
+          "ci_low": 0.8998958333333333,
+          "ci_high": 0.9583333333333334,
+          "n_boot": 1000
+        }
+      },
+      "fx_and_currencies": {
+        "n": 240,
+        "accuracy": {
+          "value": 0.925,
+          "ci_low": 0.8875,
+          "ci_high": 0.9583333333333334,
+          "n_boot": 1000
+        }
+      },
+      "payments_and_disputes": {
+        "n": 560,
+        "accuracy": {
+          "value": 0.9178571428571428,
+          "ci_low": 0.8928571428571429,
+          "ci_high": 0.9410714285714286,
+          "n_boot": 1000
+        }
+      },
+      "top_ups": {
+        "n": 440,
+        "accuracy": {
+          "value": 0.9113636363636364,
+          "ci_low": 0.884090909090909,
+          "ci_high": 0.9363636363636364,
+          "n_boot": 1000
+        }
+      },
+      "transfers": {
+        "n": 440,
+        "accuracy": {
+          "value": 0.8795454545454545,
+          "ci_low": 0.8454545454545455,
+          "ci_high": 0.906875,
+          "n_boot": 1000
+        }
+      }
+    },
+    "length": {
+      "<= 8 words": {
+        "n": 1303,
+        "accuracy": {
+          "value": 0.9040675364543361,
+          "ci_low": 0.8879508825786646,
+          "ci_high": 0.9194167306216423,
+          "n_boot": 1000
+        }
+      },
+      "9-15 words": {
+        "n": 1371,
+        "accuracy": {
+          "value": 0.9212253829321663,
+          "ci_low": 0.9073668854850474,
+          "ci_high": 0.9343544857768052,
+          "n_boot": 1000
+        }
+      },
+      "> 15 words": {
+        "n": 406,
+        "accuracy": {
+          "value": 0.9261083743842364,
+          "ci_low": 0.9014778325123153,
+          "ci_high": 0.9507389162561576,
+          "n_boot": 1000
+        }
+      }
+    },
+    "near_duplicate": {
+      "near-duplicate of a training query": {
+        "n": 256,
+        "accuracy": {
+          "value": 0.984375,
+          "ci_low": 0.96875,
+          "ci_high": 1.0,
+          "n_boot": 1000
+        }
+      },
+      "no near-duplicate": {
+        "n": 2824,
+        "accuracy": {
+          "value": 0.90828611898017,
+          "ci_low": 0.898371104815864,
+          "ci_high": 0.9178470254957507,
+          "n_boot": 1000
+        }
+      }
+    }
+  },
+  "behaviour": {
+    "invariance": {
+      "typo": {
+        "unchanged": {
+          "value": 0.9,
+          "ci_low": 0.8666666666666667,
+          "ci_high": 0.9333333333333333,
+          "n_boot": 1000
+        },
+        "examples_of_flips": [
+          {
+            "original": "Can you please identify the problem with my bank card?",
+            "edited": "Can you please identify the porblem with my bank card?",
+            "before": "unable_to_verify_identity",
+            "after": "why_verify_identity"
+          },
+          {
+            "original": "Where did this fee come from?",
+            "edited": "Where did this fee come form?",
+            "before": "verify_source_of_funds",
+            "after": "card_payment_fee_charged"
+          },
+          {
+            "original": "My transaction was just declined when I was using my disposable virtual card. What can I do?",
+            "edited": "My transaction was just declinde when I was using my disposable virtual card. What can I do?",
+            "before": "get_disposable_virtual_card",
+            "after": "virtual_card_not_working"
+          },
+          {
+            "original": "Why didn't the ATM give me my money?",
+            "edited": "Why didn't the ATM igve me my money?",
+            "before": "wrong_amount_of_cash_received",
+            "after": "declined_cash_withdrawal"
+          },
+          {
+            "original": "How long does it take for a refund?",
+            "edited": "How long does it take for a refnud?",
+            "before": "Refund_not_showing_up",
+            "after": "card_delivery_estimate"
+          }
+        ]
+      },
+      "casing": {
+        "unchanged": {
+          "value": 1.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0,
+          "n_boot": 1000
+        },
+        "examples_of_flips": []
+      },
+      "punctuation": {
+        "unchanged": {
+          "value": 0.9866666666666667,
+          "ci_low": 0.9733333333333334,
+          "ci_high": 0.9966666666666667,
+          "n_boot": 1000
+        },
+        "examples_of_flips": [
+          {
+            "original": "Where did this fee come from?",
+            "edited": "Where did this fee come from!!",
+            "before": "verify_source_of_funds",
+            "after": "card_payment_fee_charged"
+          },
+          {
+            "original": "Can I change my currency from USD to EUR?",
+            "edited": "Can I change my currency from USD to EUR",
+            "before": "fiat_currency_support",
+            "after": "exchange_via_app"
+          },
+          {
+            "original": "My transfer will not go through.",
+            "edited": "My transfer will not go through",
+            "before": "failed_transfer",
+            "after": "pending_transfer"
+          },
+          {
+            "original": "The app will not let me into my account.",
+            "edited": "The app will not let me into my account ?",
+            "before": "unable_to_verify_identity",
+            "after": "beneficiary_not_allowed"
+          }
+        ]
+      },
+      "rewrite": {
+        "unchanged": {
+          "value": 0.9933333333333333,
+          "ci_low": 0.9833333333333333,
+          "ci_high": 1.0,
+          "n_boot": 1000
+        },
+        "examples_of_flips": [
+          {
+            "original": "Why didn't the ATM give me my money?",
+            "edited": "Why did not the ATM give me my money?",
+            "before": "wrong_amount_of_cash_received",
+            "after": "declined_cash_withdrawal"
+          },
+          {
+            "original": "WHERE IS MY MONEY I WAS USING MY CARD AND IT DISAPPEARED",
+            "edited": "Hello, WHERE IS MY MONEY I WAS USING MY CARD AND IT DISAPPEARED",
+            "before": "topping_up_by_card",
+            "after": "top_up_reverted"
+          }
+        ]
+      },
+      "all": {
+        "unchanged": {
+          "value": 0.97,
+          "ci_low": 0.96,
+          "ci_high": 0.98,
+          "n_boot": 1000
+        }
+      }
+    },
+    "minimum_functionality": {
+      "n": 30,
+      "passed": 28,
+      "pass_rate": 0.9333333333333333,
+      "failures": [
+        {
+          "message": "When will my new card be delivered?",
+          "expected": "card_delivery_estimate",
+          "got": "card_arrival"
+        },
+        {
+          "message": "How long does a bank transfer usually take?",
+          "expected": "transfer_timing",
+          "got": "balance_not_updated_after_bank_transfer"
+        }
+      ]
+    },
+    "n_per_perturbation": 300
+  },
+  "shipped": "tfidf_logreg",
+  "keyword_examples": {
+    "card_arrival": [
+      "tracking",
+      "track",
+      "recieve",
+      "periodically",
+      "courier",
+      "share"
+    ],
+    "exchange_rate": [
+      "rates",
+      "determine",
+      "calculated",
+      "decide",
+      "weekdays",
+      "weekends"
+    ],
+    "terminate_account": [
+      "delete",
+      "terminate",
+      "close",
+      "satisfied",
+      "dissatisfied",
+      "shut"
+    ]
+  },
+  "seconds": 198.0
+}

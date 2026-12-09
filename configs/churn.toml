@@ -6,7 +6,7 @@ cv_folds = 5              # stratified CV on the remaining 80 % to compare model
 calibration_share = 0.20  # inside every fit: share of the training rows kept back to fit the isotonic calibrator
 
 # Gender is excluded from the model on purpose: a retention offer should not depend on it.
-# It is still used afterwards to check how the campaign treats each group (see reports/metrics/churn.json).
+# It is still used afterwards to check how the campaign treats each group (see results/churn.json).
 excluded_features = ["Gender"]
 
 # Risk bands shown to business users (calibrated churn probability).

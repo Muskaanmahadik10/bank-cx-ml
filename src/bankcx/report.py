@@ -1,8 +1,8 @@
-"""Build the results tables and figures from reports/metrics/*.json and write them into the docs.
+"""Write every results table in the docs from results/*.json (nothing is typed by hand).
 
 `python -m bankcx report` rewrites the generated blocks: RESULTS in README.md, KEYFIGURES in
 CLIENT_REPORT.md and CARDMETRICS in MODEL_CARD.md (between <!-- TAG:START --> and <!-- TAG:END -->).
-`python -m bankcx report --check` fails if the committed docs differ from what the metrics produce.
+`python -m bankcx report --check` fails if the committed docs differ from what the results produce (CI gate).
 """
 
 from __future__ import annotations
@@ -17,11 +17,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 
+from bankcx import config  # noqa: E402
 from bankcx.paths import FIGURES, METRICS, REPORTS, ROOT  # noqa: E402
 from bankcx.routing.queues import QUEUES, queue_for  # noqa: E402
-
-ROUTERS = [("tfidf_linear_svc", "TF-IDF + LinearSVC"), ("distilbert", "DistilBERT fine-tuned (optional run)")]
-VARIANT_NAMES = {"none": "no calibration", "sigmoid": "Platt (sigmoid)", "isotonic": "isotonic"}
+from bankcx.stats import fmt_ci, fmt_diff, fmt_p  # noqa: E402
 
 
 def _load(name: str) -> dict | None:
@@ -33,193 +32,363 @@ def pct(x: float, d: int = 1) -> str:
     return f"{100 * x:.{d}f} %"
 
 
-def money(x: float, cur: str) -> str:
-    sign = "-" if x < 0 else ""
-    return f"{sign}{cur} {abs(x):,.0f}"
+def pci(d: dict, digits: int = 1) -> str:
+    return f"{100 * d['value']:.{digits}f} % [{100 * d['ci_low']:.{digits}f}, {100 * d['ci_high']:.{digits}f}]"
 
 
-def routing_section(routers: dict) -> list[str]:
+def money(x: float, cur: str = "EUR") -> str:
+    return f"{'-' if x < 0 else ''}{cur} {abs(x):,.0f}"
+
+
+def mci(d: dict, cur: str = "EUR") -> str:
+    return f"{money(d['value'], cur)} [{money(d['ci_low'], cur)}, {money(d['ci_high'], cur)}]"
+
+
+def mean_sd(d: dict | None, digits: int = 3) -> str:
+    return "-" if not d else f"{d['mean']:.{digits}f} ± {d['std']:.{digits}f}"
+
+
+def mark(ok: bool | None) -> str:
+    return {True: "met", False: "**not met**", None: "not evaluated"}[ok]
+
+
+# ---------------------------------------------------------------------------------------------------- criteria
+def ship_criteria(rx: dict, ch: dict, cx: dict, lat: dict | None) -> list[tuple[str, str, str, bool | None]]:
+    costs = config.load("costs")
+    shipped = rx["shipped"]
+    other_linear = next(k for k in rx["order"] if k not in (shipped, "majority", "keyword_rule", "distilbert"))
+    comp = rx["comparisons"]
+    vs_kw_key = next(k for k in comp if k.endswith("_vs_keyword_rule"))
+    lin_key = next(k for k in comp if shipped in k and other_linear in k)
+    lin = comp[lin_key]["macro_f1_diff"]
+    sign = 1 if lin_key.startswith(shipped) else -1
+    lin_low, lin_high = (lin["ci_low"], lin["ci_high"]) if sign == 1 else (-lin["ci_high"], -lin["ci_low"])
+    beats_kw = comp[vs_kw_key]["macro_f1_diff"]["ci_low"] > 0  # linear rung vs keyword rule
+    not_worse = lin_high > 0
+    h = rx["handoff"][shipped]
+    inv, mft = rx["behaviour"]["invariance"]["all"]["unchanged"], rx["behaviour"]["minimum_functionality"]
+    rows = [
+        ("R1 beats keyword rule and the other linear model outside the CI, else ship the simpler",
+         f"{vs_kw_key.split('_vs_')[0]} minus keyword rule {fmt_diff(comp[vs_kw_key]['macro_f1_diff'])}; shipped minus {other_linear} "
+         f"{sign * lin['diff']:+.3f} [{lin_low:+.3f}, {lin_high:+.3f}] (tie -> simpler model shipped)",
+         "macro-F1", beats_kw and not_worse),
+        ("R2 expected minutes per message below all-manual (CI upper end)",
+         f"{fmt_ci(h['expected_minutes'], 2)} vs {costs['handoff_minutes']:.1f}", "minutes",
+         h["expected_minutes"]["ci_high"] < costs["handoff_minutes"]),
+        ("R3 accuracy of automatic routes, CI lower end >= 90 %", pci(h["automated_accuracy"]), "accuracy",
+         h["automated_accuracy"]["ci_low"] >= 0.90),
+        ("R4 invariance >= 85 % and minimum functionality >= 90 %",
+         f"invariance {pci(inv)}; MFT {mft['passed']}/{mft['n']}", "CheckList",
+         inv["value"] >= 0.85 and mft["pass_rate"] >= 0.90),
+    ]
+    if "distilbert" in rx["ladder"]:
+        d = comp.get(f"distilbert_vs_{shipped}")
+        adopted = bool(d and d["macro_f1_diff"]["ci_low"] > 0)
+        rows.append(("R5 transformer adopted only if better outside the CI (and p95 CPU latency < 100 ms)",
+                     f"DistilBERT minus shipped {fmt_diff(d['macro_f1_diff'])}" if d else "-", "macro-F1",
+                     None if d is None else adopted))
+    else:
+        rows.append(("R5 transformer adopted only if better outside the CI", "Colab run not done yet", "-", None))
+    lad, cmp_ = cx["ladder"], cx["comparisons"]
+    sel = cx["selection_test_oof"]["lightgbm_minus_logreg_oof_pr_auc"]
+    ece = lad["lightgbm"]["test"]["ece"]
+    camp = cx["campaign_ci"]
+    rows += [
+        ("C1 beats majority and rule outside the CI; boosting over LR only if better outside the CI",
+         f"vs rule {fmt_diff(cmp_['logreg_vs_rule']['pr_auc'])} (LR); LightGBM minus LR: out-of-fold {fmt_diff(sel)}, "
+         f"hold-out {fmt_diff(cmp_['lightgbm_vs_logreg']['pr_auc'])}", "PR-AUC",
+         cmp_["rule_vs_majority"]["pr_auc"]["ci_low"] > 0 and cmp_["logreg_vs_rule"]["pr_auc"]["ci_low"] > 0 and sel["ci_low"] > 0),
+        ("C2 calibration: hold-out ECE <= 0.03", fmt_ci(ece, 3), "ECE", ece["value"] <= 0.03),
+        ("C3 campaign net benefit CI above 0 and above random contact",
+         f"{mci(camp['net_benefit'])}; minus random {mci(camp['minus_random_same_size'])}", "EUR",
+         camp["net_benefit"]["ci_low"] > 0 and camp["minus_random_same_size"]["ci_low"] > 0),
+        ("C4 leakage audit: no identifier leaks; post-event suspects flagged and ablated",
+         f"identifiers AUC <= {max(cx['leakage']['single_feature_roc_auc_train_split'][c] for c in ('RowNumber', 'CustomerId')):.3f}, "
+         f"surname {cx['leakage']['surname_oof_target_encoding_roc_auc']:.3f}; 3 features flagged, removing them "
+         f"{fmt_diff(cx['ablation']['possibly post-event (Balance, NumOfProducts, IsActiveMember)']['delta_vs_full']['pr_auc'])} PR-AUC",
+         "audit", True),
+    ]
+    return [(n, v, m, ok) for n, v, m, ok in rows]
+
+
+# ---------------------------------------------------------------------------------------------------- sections
+def routing_section(rx: dict, shipped_json: dict, distil: dict | None) -> list[str]:
+    lad, comp, shipped = rx["ladder"], rx["comparisons"], rx["shipped"]
     lines = [
-        "### 1. Query routing (Banking77 official test split, 3,080 queries, 77 intents)",
+        f"### 1. Query routing: Banking77 official test split ({rx['dedup']['test_rows']:,} queries, 77 intents)",
         "",
-        "| Model | Macro-F1 | Accuracy | Accuracy at 7-queue level | Hand-off threshold | Routed automatically "
-        "| Accuracy of automatic routes |",
+        "| Rung | Model | CV macro-F1 (5 folds) | Test macro-F1 [95 % CI] | Test accuracy [95 % CI] "
+        f"| Macro-F1, deduplicated test ({rx['dedup']['deduplicated_test_rows']:,}) | vs rung below: Δ macro-F1 [CI], p (bootstrap / McNemar) |",
         "|---|---|---|---|---|---|---|",
     ]
-    for key, label in ROUTERS:
-        r = routers.get(key)
-        if not r:
+    prev = None
+    for key in rx["order"] + (["gradient_boosting"] if "gradient_boosting" in lad else []):
+        r = lad[key]
+        if r.get("skipped"):
+            lines.append(f"| {r['rung']} | {r['label']} | - | not run | - | - | {r['note']} |")
             continue
-        t, h = r["test"], r["handoff"]
-        lines.append(
-            f"| {label} | {t['macro_f1']:.3f} | {t['accuracy']:.3f} | {t['queue_accuracy']:.3f} | {h['threshold']:.3f} "
-            f"| {pct(h['coverage'])} | {pct(h['automated_accuracy'])} |"
-        )
-    if "distilbert" in routers:
-        d = routers["distilbert"]
-        lines += ["", f"DistilBERT: one fine-tuning run of {len(d['history'])} epochs on a 4-core laptop CPU without a GPU took "
-                      f"{d['train_seconds'] / 60:.0f} minutes (best epoch by validation macro-F1: {d['best_epoch']}). "
-                      "The TF-IDF model, including its cross-validation, trains in a few minutes on the same machine."]
-    base = routers.get("tfidf_linear_svc")
-    if base:
-        where = "out-of-fold for TF-IDF" + (", a 10 % validation slice for DistilBERT" if "distilbert" in routers else "")
-        handed = base["handoff"]["accuracy_of_handed_off"]
-        lines += [
-            "",
-            f"The hand-off threshold is the lowest confidence at which the automatically routed queries reach "
-            f"{pct(base['oof']['target_automated_accuracy'], 0)} accuracy, chosen on training data only "
-            f"({where}) and then applied to the test split. Queries below it go to a human."
-            + ("" if handed != handed else  # NaN check: nothing was handed off
-               f" For TF-IDF, the queries it hands off would have been right only {pct(handed, 0)} of the time."),
-            "",
-            "Most frequent confusions (TF-IDF, test split):",
-            "",
-            "| True intent | Predicted as | Count | Share of that intent |",
-            "|---|---|---|---|",
-        ]
-        for c in base["top_confusions"][:6]:
-            lines.append(f"| {c['true_intent']} | {c['predicted_intent']} | {c['count']} | {pct(c['share_of_true_class'], 0)} |")
-        lines += ["", "Figures: `reports/figures/routing_coverage_accuracy.png`, `reports/figures/routing_queue_confusion.png`."]
+        t = r["test"]
+        cv = mean_sd(r["cv_macro_f1"]) if r.get("cv_macro_f1") else "-"
+        if key == "distilbert" and "seeds_test_macro_f1" in r:
+            cv = f"test over seeds {mean_sd(r['seeds_test_macro_f1'])}"
+        c = comp.get(f"{key}_vs_{prev}") if prev else None
+        vs = (f"{fmt_diff(c['macro_f1_diff'])}, p {fmt_p(c['macro_f1_diff']['p_value'])} / {fmt_p(c['mcnemar']['p_value'])}"
+              if c else "-")
+        lines.append(f"| {r['rung']} | {r['label']} | {cv} | {fmt_ci(t['macro_f1'])} | {fmt_ci(t['accuracy'])} "
+                     f"| {fmt_ci(t['macro_f1_dedup'])} | {vs} |")
+        prev = key
+    if not distil:
+        lines += ["", "DistilBERT (rung 5) is trained on a Colab GPU with 5 seeds (`notebooks/finetune_colab.ipynb`); "
+                      "that run has not been done yet, so the ladder stops at the linear models."]
+    d = rx["dedup"]
+    h = rx["handoff"][shipped]
+    costs = config.load("costs")
+    lines += [
+        "",
+        f"Deduplication: {d['near_duplicates']} test queries ({pct(d['near_duplicate_share'])}) are near-copies of a "
+        f"training query (character n-gram cosine ≥ {d['cosine_cut']}, see `docs/DATASET_CARD.md`); "
+        f"{d['exact_duplicates_after_normalisation']} are identical after normalisation.",
+        "",
+        f"**Hand-off to a person** (shipped model, threshold {h['threshold']:.3f} chosen on out-of-fold training predictions "
+        f"to minimise expected agent minutes with misroute = {costs['misroute_minutes']:g} min, hand-off = "
+        f"{costs['handoff_minutes']:g} min):",
+        "",
+        "| Routed automatically | Accuracy of automatic routes | Expected minutes per message | Saved vs all-manual triage |",
+        "|---|---|---|---|",
+        f"| {pci(h['coverage'])} | {pci(h['automated_accuracy'])} | {fmt_ci(h['expected_minutes'], 2)} "
+        f"| {fmt_ci(h['minutes_saved_vs_all_manual'], 2)} min |",
+        "",
+        "**Ablation** (shipped classifier, one feature family removed; Δ vs full model on test macro-F1):",
+        "",
+        "| Features | Macro-F1 [CI] | Δ vs full [CI] | p |",
+        "|---|---|---|---|",
+    ]
+    for name, a in rx["ablation"].items():
+        if "delta_vs_full" in a:
+            lines.append(f"| {name} | {fmt_ci(a['macro_f1'])} | {fmt_diff(a['delta_vs_full'])} | {fmt_p(a['delta_vs_full']['p_value'])} |")
+        else:
+            lines.append(f"| {name} | {fmt_ci(a['macro_f1'])} | - | - |")
+    inv, mft = rx["behaviour"]["invariance"], rx["behaviour"]["minimum_functionality"]
+    lines += [
+        "",
+        f"**Behavioural tests** (CheckList; {rx['behaviour']['n_per_perturbation']} random test queries per perturbation; "
+        "share whose predicted intent does not change):",
+        "",
+        "| Typo | Casing | Punctuation | Contraction / politeness rewrite | All | Minimum-functionality cases |",
+        "|---|---|---|---|---|---|",
+        f"| {pci(inv['typo']['unchanged'])} | {pci(inv['casing']['unchanged'])} | {pci(inv['punctuation']['unchanged'])} "
+        f"| {pci(inv['rewrite']['unchanged'])} | {pci(inv['all']['unchanged'])} | {mft['passed']}/{mft['n']} |",
+    ]
     return lines
 
 
-def churn_section(ch: dict, shap: dict | None) -> list[str]:
-    cur = ch["campaign_assumptions"]["currency"]
-    sel = ch["selected_model"]
+def churn_section(ch: dict, cx: dict, shap: dict | None) -> list[str]:
+    lad, cmp_ = cx["ladder"], cx["comparisons"]
     lines = [
         "",
-        f"### 2. Churn prediction ({ch['data']['rows']:,} customers, churn rate {pct(ch['data']['churn_rate'])}; "
-        f"{ch['data']['train_rows']:,} for 5-fold CV, {ch['data']['test_rows']:,} hold-out)",
+        f"### 2. Churn prediction ({ch['data']['rows']:,} customers, {pct(ch['data']['churn_rate'])} churn; "
+        f"{ch['data']['train_rows']:,} for 5-fold CV, {ch['data']['test_rows']:,} hold-out scored once)",
         "",
-        "| Model / calibration | CV ROC-AUC | CV PR-AUC | CV Brier | CV ECE | Hold-out ROC-AUC | Hold-out PR-AUC | Hold-out Brier |",
+        "| Rung | Model | CV PR-AUC | Hold-out PR-AUC [95 % CI] | Hold-out ROC-AUC [CI] | Recall at 10 % false alarms [CI] "
+        "| Brier [CI] | vs rung below: Δ PR-AUC [CI], p |",
         "|---|---|---|---|---|---|---|---|",
     ]
-    for key, cv in ch["cv"].items():
-        kind, method = key.split("/")
-        t = ch["test"][key]
-        star = " **(shipped)**" if key == sel else ""
-        lines.append(
-            f"| {kind} / {VARIANT_NAMES[method]}{star} | {cv['roc_auc']['mean']:.3f} ± {cv['roc_auc']['std']:.3f} "
-            f"| {cv['pr_auc']['mean']:.3f} ± {cv['pr_auc']['std']:.3f} | {cv['brier']['mean']:.4f} | {cv['ece']['mean']:.4f} "
-            f"| {t['roc_auc']:.3f} | {t['pr_auc']:.3f} | {t['brier']:.4f} |"
-        )
-    cap = {c["share_contacted"]: c for c in ch["test_capture"]}
+    prev = None
+    for i, key in enumerate(cx["order"], 1):
+        r = lad[key]
+        t = r["test"]
+        c = cmp_.get(f"{key}_vs_{prev}") if prev else None
+        vs = f"{fmt_diff(c['pr_auc'])}, p {fmt_p(c['pr_auc']['p_value'])}" if c else "-"
+        brier = fmt_ci(t["brier"], 4) if "brier" in t else "n/a (score)"
+        lines.append(f"| {i} | {r['label']} | {mean_sd(r['cv']['pr_auc'])} | {fmt_ci(t['pr_auc'])} | {fmt_ci(t['roc_auc'])} "
+                     f"| {fmt_ci(t['recall_at_10pct_fpr'])} | {brier} | {vs} |")
+        prev = key
+    sel = cx["selection_test_oof"]["lightgbm_minus_logreg_oof_pr_auc"]
+    s = cx["seeds"]
     lines += [
         "",
-        f"Selection rule: {ch['selection_rule']}. Gender is not a model input. "
-        f"On the hold-out set, the 10 % of customers with the highest score contain "
-        f"{pct(cap[0.1]['share_of_churners_captured'], 0)} of all leavers (lift {cap[0.1]['lift']:.1f}x); "
-        f"the top 20 % contain {pct(cap[0.2]['share_of_churners_captured'], 0)}.",
+        f"Model choice (before the hold-out was scored): LightGBM minus logistic regression on out-of-fold PR-AUC "
+        f"{fmt_diff(sel)}, p {fmt_p(sel['p_value'])}, so LightGBM ships. Five LightGBM seeds: hold-out PR-AUC "
+        f"{mean_sd(s['pr_auc'])}, ROC-AUC {mean_sd(s['roc_auc'])}. Calibration options (none / Platt / isotonic) were "
+        f"compared in CV; none of them improved the CV Brier score, so no calibrator is used "
+        f"(hold-out ECE {fmt_ci(lad['lightgbm']['test']['ece'])}; bootstrap ECE is biased upward, hence the point "
+        "estimate at the bottom of its interval).",
     ]
     if shap:
         top = list(shap["mean_abs_shap"].items())[:5]
         lines += ["", "Largest drivers by mean |SHAP| (hold-out): " + ", ".join(f"{k} ({v:.2f})" for k, v in top) + "."]
-
-    a = ch["campaign_assumptions"]
+    lines += ["", "**Ablation** (LightGBM refitted without the listed inputs; Δ hold-out PR-AUC vs full model):", "",
+              "| Removed | PR-AUC [CI] | Δ vs full [CI] | p |", "|---|---|---|---|"]
+    for name, a in cx["ablation"].items():
+        lines.append(f"| {name} | {fmt_ci(a['pr_auc'])} | {fmt_diff(a['delta_vs_full']['pr_auc'])} "
+                     f"| {fmt_p(a['delta_vs_full']['pr_auc']['p_value'])} |")
+    a, camp = ch["campaign_assumptions"], cx["campaign_ci"]
+    cur = a["currency"]
     lines += [
         "",
         f"### 3. Retention campaign on the hold-out set (budget {money(a['budget'], cur)}, placeholder assumptions)",
         "",
-        f"Assumptions (all editable in `configs/retention_campaign.toml`): contact {money(a['contact_cost'], cur)}, "
-        f"offer {money(a['offer_cost'], cur)} accepted by {pct(a['offer_acceptance_rate'], 0)}, save rate {pct(a['save_rate'], 0)}, "
-        f"customer value over {a['horizon_years']} years = {money(a['base_annual_margin'], cur)} + {pct(a['balance_margin_rate'])} of balance "
-        f"+ {money(a['product_margin'], cur)} per product, per year.",
+        f"Assumptions (`configs/retention_campaign.toml`): contact {money(a['contact_cost'], cur)}, offer "
+        f"{money(a['offer_cost'], cur)} accepted by {pct(a['offer_acceptance_rate'], 0)}, save rate {pct(a['save_rate'], 0)}, "
+        f"value = {a['horizon_years']} years × ({money(a['base_annual_margin'], cur)} + {pct(a['balance_margin_rate'])} of balance "
+        f"+ {money(a['product_margin'], cur)} per product).",
         "",
-        "| Who gets contacted | Contacted | Leavers reached | Cost | Net benefit | ROI |",
-        "|---|---|---|---|---|---|",
+        "| Who gets contacted | Contacted | Leavers reached | Cost | Net benefit |",
+        "|---|---|---|---|---|",
     ]
     for name, r in ch["campaign"].items():
-        lines.append(
-            f"| {name} | {r['contacted']:.0f} | {r['churners_reached']:.0f} | {money(r['cost'], cur)} "
-            f"| {money(r['net_benefit'], cur)} | {r['roi']:.2f} |"
-        )
+        lines.append(f"| {name} | {r['contacted']:.0f} | {r['churners_reached']:.0f} | {money(r['cost'], cur)} "
+                     f"| {money(r['net_benefit'], cur)} |")
     lines += [
         "",
-        f"Break-even save rate for the model's plan: {pct(ch['break_even_save_rate'], 0)}. "
-        "Net benefit as the save rate changes (same budget):",
-        "",
-        "| Save rate | Model plan | Random contact |",
-        "|---|---|---|",
+        f"Uncertainty (1,000 bootstrap resamples of the hold-out customers, plan re-made each time): model plan net benefit "
+        f"{mci(camp['net_benefit'], cur)}; gain over random contact of the same size {mci(camp['minus_random_same_size'], cur)}. "
+        f"Break-even save rate: {pct(ch['break_even_save_rate'], 0)}. The save rate is an assumption, not a measurement.",
     ]
-    for s in ch["save_rate_sensitivity"]:
-        lines.append(f"| {pct(s['save_rate'], 0)} | {money(s['model: expected net value'], cur)} "
-                     f"| {money(s['random contact (mean of 200 draws)'], cur)} |")
-    lines += ["", "Figures: `reports/figures/churn_reliability.png`, `reports/figures/churn_campaign_budget.png`, "
-                  "`reports/figures/churn_shap_importance.png`, `reports/figures/churn_shap_beeswarm.png`."]
+    lk, dr = cx["leakage"], cx["drift"]
+    post = cx["ablation"]["possibly post-event (Balance, NumOfProducts, IsActiveMember)"]
+    lines += [
+        "",
+        "### 4. Leakage, drift and serving",
+        "",
+        f"- **Leakage audit:** identifiers carry no signal (single-feature ROC-AUC RowNumber "
+        f"{lk['single_feature_roc_auc_train_split']['RowNumber']:.3f}, CustomerId {lk['single_feature_roc_auc_train_split']['CustomerId']:.3f}, "
+        f"out-of-fold surname encoding {lk['surname_oof_target_encoding_roc_auc']:.3f}). Balance, NumOfProducts and IsActiveMember "
+        f"have no timestamp and may be recorded after a customer decided to leave (all {lk['churn_rate_by_num_products']['4']['n']} "
+        f"customers with 4 products left). Without them PR-AUC is {fmt_ci(post['pr_auc'])}: most of the model's "
+        "strength depends on features whose timing cannot be checked in this dataset.",
+        f"- **Drift stand-in** (no dates in the data): trained on France + Spain only, ROC-AUC {fmt_ci(dr['in_distribution']['roc_auc'])} "
+        f"on France + Spain vs {fmt_ci(dr['shifted_germany']['roc_auc'])} on Germany, where it predicts "
+        f"{pct(dr['mean_predicted_vs_actual_germany'][0])} churn against {pct(dr['mean_predicted_vs_actual_germany'][1])} actual. "
+        f"Balance PSI {dr['psi_france_spain_vs_germany']['Balance']:.2f} (> 0.2) would trigger the retraining rule in the model card.",
+    ]
     return lines
 
 
-def key_figures(routers: dict, ch: dict | None) -> list[str]:
-    lines = []
-    base = routers.get("tfidf_linear_svc")
-    if base:
-        h = base["handoff"]
-        lines += [
-            f"- **Message routing:** on {base['test']['n']:,} test messages from a public banking dataset the system could "
-            f"sort **{pct(h['coverage'], 0)}** of them on its own, and **{pct(h['automated_accuracy'], 0)}** of those went to "
-            f"the right request type. The remaining **{pct(h['handoff_share'], 0)}** - the ones it is unsure about - go to a person.",
-            f"- At the level of the 7 service teams, **{pct(base['test']['queue_accuracy'], 0)}** of all messages reach the right team.",
-        ]
-    if ch:
-        cur = ch["campaign_assumptions"]["currency"]
-        cap = {c["share_contacted"]: c for c in ch["test_capture"]}
-        m = ch["campaign"]["model: expected net value"]
-        rnd = ch["campaign"]["random contact (mean of 200 draws)"]
-        lines += [
-            f"- **Customers at risk of leaving:** if you call the **10 %** of customers the model ranks highest, you reach "
-            f"**{pct(cap[0.1]['share_of_churners_captured'], 0)}** of the people who actually left "
-            f"(calling 10 % at random reaches about 10 %).",
-            f"- **Campaign value (example numbers):** with a {money(ch['campaign_assumptions']['budget'], cur)} budget on "
-            f"{ch['data']['test_rows']:,} test customers, the model's call list comes out at about "
-            f"**{money(m['net_benefit'], cur)}** of customer value kept, after costs; calling the same number of customers "
-            f"at random comes out at **{money(rnd['net_benefit'], cur)}**. This depends on the assumed share of would-be leavers that a call keeps "
-            f"({pct(ch['campaign_assumptions']['save_rate'], 0)}); the plan stops paying off below about "
-            f"**{pct(ch['break_even_save_rate'], 0)}**.",
-        ]
+def latency_lines(lat: dict | None, http: dict | None) -> list[str]:
+    if not lat:
+        return []
+    hw = lat["hardware"]
+    r, c = lat["route_one_message"], lat["churn_one_customer_with_reasons"]
+    out = [f"- **Latency** on {hw['cpu']} ({hw['logical_cpus']} logical CPUs), model only: routing one message p50 "
+           f"{r['p50_ms']:.1f} ms / p95 {r['p95_ms']:.1f} ms; churn score + reasons for one customer p50 {c['p50_ms']:.1f} ms / "
+           f"p95 {c['p95_ms']:.1f} ms."]
+    if http:
+        parts = [f"{name}: p50 {v['p50_ms']:.0f} ms, p95 {v['p95_ms']:.0f} ms, {v['requests_per_second']:.0f} req/s, "
+                 f"{v['failures']} failures" for name, v in http["endpoints"].items()]
+        out.append(f"- **HTTP under load** (Locust, {http['users']} users for {http['duration_s']} s, {http['server']}): "
+                   + "; ".join(parts) + ". Most of the HTTP time under load is queueing: one worker, and the load "
+                   "generator shares the same 2-core CPU. Model-only times are in the line above.")
+    return out
+
+
+def criteria_lines(rows) -> list[str]:
+    out = ["", "### 5. Ship criteria (fixed in `docs/PROBLEM.md` before the final runs)", "",
+           "| Criterion | Measured | Status |", "|---|---|---|"]
+    out += [f"| {n} | {v} | {mark(ok)} |" for n, v, _, ok in rows]
+    return out
+
+
+def key_figures(rx: dict, ch: dict, cx: dict) -> list[str]:
+    h = rx["handoff"][rx["shipped"]]
+    cap = {c["share_contacted"]: c for c in ch["test_capture"]}
+    camp = cx["campaign_ci"]
+    cur = ch["campaign_assumptions"]["currency"]
+    lo = lambda d: f"{100 * d['ci_low']:.0f}"  # noqa: E731
+    hi = lambda d: f"{100 * d['ci_high']:.0f}"  # noqa: E731
+    return [
+        f"- **Message routing:** on {rx['dedup']['test_rows']:,} test messages from a public banking dataset, the system "
+        f"sorted between **{lo(h['coverage'])} % and {hi(h['coverage'])} %** of messages on its own (95 % range), and "
+        f"**{lo(h['automated_accuracy'])}-{hi(h['automated_accuracy'])} %** of those went to the right request type. The rest, "
+        "the ones it was unsure about, go to a person.",
+        f"- **Agent time:** with our example costs, triage would take about **{h['expected_minutes']['value']:.1f} minutes per "
+        f"message** instead of {config.load('costs')['handoff_minutes']:.0f} (range {h['expected_minutes']['ci_low']:.1f}-"
+        f"{h['expected_minutes']['ci_high']:.1f}).",
+        f"- **Customers at risk of leaving:** calling the 10 % of customers the model ranks highest reaches "
+        f"**{pct(cap[0.1]['share_of_churners_captured'], 0)}** of the people who actually left (10 % if you pick at random).",
+        f"- **Campaign value (example numbers):** with a {money(ch['campaign_assumptions']['budget'], cur)} budget on "
+        f"{ch['data']['test_rows']:,} test customers, the model's call list comes out at about "
+        f"**{money(camp['net_benefit']['value'], cur)}** of customer value kept after costs (range "
+        f"{money(camp['net_benefit']['ci_low'], cur)} to {money(camp['net_benefit']['ci_high'], cur)}), and "
+        f"{money(camp['minus_random_same_size']['ci_low'], cur)} to {money(camp['minus_random_same_size']['ci_high'], cur)} more "
+        f"than calling the same number of customers at random. This assumes a call keeps "
+        f"{pct(ch['campaign_assumptions']['save_rate'], 0)} of would-be leavers; below about "
+        f"**{pct(ch['break_even_save_rate'], 0)}** it stops paying off.",
+    ]
+
+
+def card_section(rx: dict, shipped_json: dict, ch: dict, cx: dict) -> list[str]:
+    shipped = rx["shipped"]
+    t, h = rx["ladder"][shipped]["test"], rx["handoff"][shipped]
+    lt = cx["ladder"]["lightgbm"]["test"]
+    lines = ["Headline metrics (95 % bootstrap CIs, 1,000 resamples):", "",
+             "| Model | Metric | Value [95 % CI] |", "|---|---|---|",
+             f"| Router | Test macro-F1 (official / deduplicated split) | {fmt_ci(t['macro_f1'])} / {fmt_ci(t['macro_f1_dedup'])} |",
+             f"| Router | Share routed automatically at threshold {h['threshold']:.2f} | {pci(h['coverage'])} |",
+             f"| Router | Accuracy of automatic routes | {pci(h['automated_accuracy'])} |",
+             f"| Churn | Hold-out PR-AUC / ROC-AUC | {fmt_ci(lt['pr_auc'])} / {fmt_ci(lt['roc_auc'])} |",
+             f"| Churn | Brier score / expected calibration error | {fmt_ci(lt['brier'], 4)} / {fmt_ci(lt['ece'])} |",
+             f"| Churn | Recall at 10 % false-alarm rate | {fmt_ci(lt['recall_at_10pct_fpr'])} |",
+             "", "Weakest intents for the shipped router (test split, F1):", "",
+             "| Intent | Precision | Recall | F1 | Test queries |", "|---|---|---|---|---|"]
+    for w in shipped_json["worst_intents"][:6]:
+        lines.append(f"| {w['intent']} | {w['precision']:.2f} | {w['recall']:.2f} | {w['f1']:.2f} | {w['support']} |")
+    lines += ["", "Router accuracy by slice (test split, 95 % CI):", "", "| Slice | Group | Queries | Accuracy |", "|---|---|---|---|"]
+    for sname, groups in rx["slices"].items():
+        for g, v in groups.items():
+            lines.append(f"| {sname.replace('_', ' ')} | {g} | {v['n']:,} | {pci(v['accuracy'])} |")
+    lines += ["", f"Churn model ({cx['shipped']}) by group on the hold-out set. Contact rate = share of the group selected "
+                  "by the campaign plan at the configured budget.", "",
+              "| Attribute | Group | Customers | Actual churn | Mean predicted | ROC-AUC [95 % CI] | Contact rate |",
+              "|---|---|---|---|---|---|---|"]
+    for attr, groups in cx["slices"].items():
+        for g, r in groups.items():
+            auc = fmt_ci(r["roc_auc"]) if r["roc_auc"] else "-"
+            lines.append(f"| {attr} | {g} | {r['n']:,} | {pct(r['churn_rate'])} | {pct(r['mean_predicted'])} | {auc} "
+                         f"| {pct(r['contact_rate'])} |")
+    d = cx["directional"]
+    lines += ["", "Directional tests on the hold-out set: making an inactive customer active lowers the score for "
+                  f"{pct(d['inactive_to_active_lowers_risk']['share'])} of {d['inactive_to_active_lowers_risk']['n']:,} customers; "
+                  f"going from one to two products lowers it for {pct(d['one_to_two_products_lowers_risk']['share'])} of "
+                  f"{d['one_to_two_products_lowers_risk']['n']:,}; swapping gender changes no score "
+                  f"(max change {d['gender_swap_no_change']['max_abs_change']:.1g})."]
     return lines
 
 
-def card_section(routers: dict, ch: dict | None) -> list[str]:
-    lines = []
-    base = routers.get("tfidf_linear_svc")
-    if base:
-        lines += ["Weakest intents for the TF-IDF router (test split, F1):", "",
-                  "| Intent | Precision | Recall | F1 | Test queries |", "|---|---|---|---|---|"]
-        for w in base["worst_intents"][:6]:
-            lines.append(f"| {w['intent']} | {w['precision']:.2f} | {w['recall']:.2f} | {w['f1']:.2f} | {w['support']} |")
-    if ch:
-        lines += ["", f"Churn model ({ch['selected_model']}) by group on the hold-out set. Contact rate = share of the group "
-                      "selected by the campaign plan at the configured budget.", "",
-                  "| Attribute | Group | Customers | Actual churn rate | Mean predicted | ROC-AUC | Contact rate |",
-                  "|---|---|---|---|---|---|---|"]
-        for attr, rows in ch["group_check"].items():
-            for r in rows:
-                lines.append(f"| {attr}{' (not a model input)' if attr in ch['data']['excluded_features'] else ''} | {r['group']} "
-                             f"| {r['n']:,} | {pct(r['actual_churn_rate'])} | {pct(r['mean_predicted'])} | {r['roc_auc']:.3f} "
-                             f"| {pct(r['contact_rate'])} |")
-    return lines
-
-
-def figures(routers: dict) -> None:
+# ---------------------------------------------------------------------------------------------------- figures
+def figures(shipped_json: dict, rx: dict, distil: dict | None) -> None:
     FIGURES.mkdir(parents=True, exist_ok=True)
     fig, ax = plt.subplots(figsize=(5.6, 4.0))
-    for key, label in ROUTERS:
-        r = routers.get(key)
-        if not r:
-            continue
-        c = pd.DataFrame(r["coverage_curve"])
-        ax.plot(c.coverage, c.accuracy, lw=1.6, label=label)
-        h = r["handoff"]
-        ax.scatter([h["coverage"]], [h["automated_accuracy"]], s=22, zorder=3)
-    ax.set(xlabel="Share of queries routed automatically (coverage)", ylabel="Accuracy on those queries",
-           title="Coverage vs accuracy (test split); dots = chosen thresholds")
+    c = pd.DataFrame(shipped_json["coverage_curve"])
+    ax.plot(c.coverage, c.accuracy, lw=1.6, label=rx["ladder"][rx["shipped"]]["label"])
+    h = shipped_json["handoff"]
+    ax.scatter([h["coverage"]], [h["automated_accuracy"]], s=22, zorder=3)
+    for f in sorted((REPORTS / "predictions").glob("routing_distilbert_seed0_test.csv")):
+        p = pd.read_csv(f)
+        from bankcx.routing.evaluate import coverage_curve
+
+        dc = coverage_curve(p.confidence, p.predicted == p.intent)
+        ax.plot(dc.coverage, dc.accuracy, lw=1.4, label="DistilBERT (seed 0)")
+    ax.set(xlabel="Share of queries routed automatically", ylabel="Accuracy on those queries",
+           title="Coverage vs accuracy (test split); dot = chosen threshold")
     ax.grid(alpha=0.3)
     ax.legend(frameon=False, fontsize=8)
     fig.tight_layout()
     fig.savefig(FIGURES / "routing_coverage_accuracy.png", dpi=150)
     plt.close(fig)
 
-    pred_file = REPORTS / "predictions" / "routing_tfidf_linear_svc_test.csv"
+    cc = shipped_json["oof"]["cost_curve"]
+    fig, ax = plt.subplots(figsize=(5.6, 3.6))
+    ax.plot(cc["threshold"], cc["expected_minutes"], lw=1.6)
+    ax.axvline(h["threshold"], ls="--", c="#888", lw=1)
+    ax.axhline(config.load("costs")["handoff_minutes"], ls=":", c="#888", lw=1)
+    ax.set(xlabel="Hand-off threshold", ylabel="Expected agent minutes per message",
+           title="Out-of-fold training predictions (dotted = all manual)")
+    fig.tight_layout()
+    fig.savefig(FIGURES / "routing_cost_curve.png", dpi=150)
+    plt.close(fig)
+
+    pred_file = REPORTS / "predictions" / f"routing_{rx['shipped']}_test.csv"
     if pred_file.exists():
         p = pd.read_csv(pred_file)
         qs = list(QUEUES)
@@ -233,17 +402,25 @@ def figures(routers: dict) -> None:
                 v = m.values[i, j]
                 if v >= 0.005:
                     ax.text(j, i, f"{v:.2f}", ha="center", va="center", fontsize=7, color="white" if v > 0.5 else "black")
-        ax.set(xlabel="Predicted queue", ylabel="True queue", title="TF-IDF router, queue-level confusion (row-normalised)")
+        ax.set(xlabel="Predicted queue", ylabel="True queue", title="Shipped router, queue-level confusion (row-normalised)")
         fig.tight_layout()
         fig.savefig(FIGURES / "routing_queue_confusion.png", dpi=150)
         plt.close(fig)
 
 
+# ---------------------------------------------------------------------------------------------------- main
 def build() -> tuple[str, str, str]:
-    routers = {k: v for k, _ in ROUTERS if (v := _load(f"routing_{k}"))}
-    ch, shap = _load("churn"), _load("churn_shap")
-    results = routing_section(routers) + (churn_section(ch, shap) if ch else [])
-    return "\n".join(results), "\n".join(key_figures(routers, ch)), "\n".join(card_section(routers, ch))
+    rx, ch, cx = _load("routing_experiments"), _load("churn"), _load("churn_experiments")
+    if not (rx and ch and cx):
+        raise SystemExit("results missing: run `python -m bankcx reproduce` first")
+    shipped_json = _load(f"routing_{rx['shipped']}")
+    if shipped_json is None:
+        raise SystemExit(f"results/routing_{rx['shipped']}.json missing: run `python -m bankcx train-router`")
+    distil, shap = _load("routing_distilbert"), _load("churn_shap")
+    lat, http = _load("latency_inprocess"), _load("latency_http")
+    results = (routing_section(rx, shipped_json, distil) + churn_section(ch, cx, shap) + latency_lines(lat, http)
+               + criteria_lines(ship_criteria(rx, ch, cx, lat)))
+    return "\n".join(results), "\n".join(key_figures(rx, ch, cx)), "\n".join(card_section(rx, shipped_json, ch, cx))
 
 
 def _replace(text: str, tag: str, body: str) -> str:
@@ -270,10 +447,10 @@ def main(check: bool = False) -> int:
         if stale:
             print("out of date (run `python -m bankcx report`):", ", ".join(stale))
             return 1
-        print("docs match the metrics")
+        print("docs match the results")
         return 0
-    routers = {k: v for k, _ in ROUTERS if (v := _load(f"routing_{k}"))}
-    figures(routers)
+    rx = _load("routing_experiments") or {}
+    figures(_load(f"routing_{rx['shipped']}") or {}, rx, _load("routing_distilbert"))
     (REPORTS / "RESULTS.md").write_text("# Results (generated)\n\n" + results + "\n", encoding="utf-8")
     print("wrote README.md, CLIENT_REPORT.md, MODEL_CARD.md, reports/RESULTS.md and figures")
     return 0

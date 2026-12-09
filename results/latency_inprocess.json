@@ -1,0 +1,24 @@
+{
+  "hardware": {
+    "cpu": "11th Gen Intel(R) Core(TM) i3-1115G4 @ 3.00GHz",
+    "logical_cpus": 4,
+    "os": "Windows-11",
+    "python": "3.13.14"
+  },
+  "route_one_message": {
+    "n": 490,
+    "p50_ms": 2.799800000502728,
+    "p95_ms": 5.226490004133666,
+    "p99_ms": 6.381228002865108,
+    "mean_ms": 2.991301836374653
+  },
+  "churn_one_customer_with_reasons": {
+    "n": 490,
+    "p50_ms": 28.425299999071285,
+    "p95_ms": 49.82000500021966,
+    "p99_ms": 73.16984400385996,
+    "mean_ms": 31.640382652938346
+  },
+  "route_batch_messages_per_second": 4479.662555745862,
+  "note": "model-only, single thread of the calling process, first 10 calls excluded as warm-up"
+}

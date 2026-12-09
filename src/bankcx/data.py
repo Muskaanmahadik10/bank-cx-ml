@@ -18,6 +18,7 @@ from pathlib import Path
 import pandas as pd
 
 from bankcx.paths import DATA_RAW
+from bankcx.schema import check_banking77, check_churn, validate
 
 SOURCES = {
     "banking77_train.csv": (
@@ -68,7 +69,9 @@ def load_banking77(raw_dir: Path = DATA_RAW) -> tuple[pd.DataFrame, pd.DataFrame
     out = []
     for split in ("train", "test"):
         df = pd.read_csv(raw_dir / f"banking77_{split}.csv")
-        out.append(df.rename(columns={"category": "intent"})[["text", "intent"]])
+        df = df.rename(columns={"category": "intent"})[["text", "intent"]]
+        validate(check_banking77(df), f"banking77 {split}")
+        out.append(df)
     return out[0], out[1]
 
 
@@ -81,7 +84,13 @@ def read_arff_rows(text: str, columns: list[str]) -> pd.DataFrame:
     return df
 
 
+def load_churn_raw(raw_dir: Path = DATA_RAW) -> pd.DataFrame:
+    """Full table including identifiers (used only by the leakage audit), schema-checked."""
+    df = read_arff_rows((raw_dir / "bank_churn.arff").read_text(encoding="utf-8"), CHURN_COLUMNS)
+    validate(check_churn(df), "bank churn")
+    return df
+
+
 def load_churn(raw_dir: Path = DATA_RAW) -> pd.DataFrame:
     """Return the churn table without the row number, customer id and surname columns."""
-    df = read_arff_rows((raw_dir / "bank_churn.arff").read_text(encoding="utf-8"), CHURN_COLUMNS)
-    return df.drop(columns=["RowNumber", "CustomerId", "Surname"])
+    return load_churn_raw(raw_dir).drop(columns=["RowNumber", "CustomerId", "Surname"])

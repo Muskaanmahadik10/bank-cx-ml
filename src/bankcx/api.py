@@ -126,8 +126,18 @@ def create_app(router: RoutingService | None = None, churn_model: ChurnModel | N
 
     @app.get("/health")
     def health():
+        from bankcx.artifacts import read_meta
+        from bankcx.churn.train import MODEL_PATH as CHURN_PATH
+        from bankcx.routing.baseline import MODEL_PATH as ROUTER_PATH
+
+        models = {}
+        for key, path in (("router", ROUTER_PATH), ("churn", CHURN_PATH)):
+            meta = read_meta(path)
+            if meta:  # versioned artifact: which model, which code, which data, how good
+                models[key] = {k: meta.get(k) for k in ("model", "package_version", "git_commit", "trained_at_utc")}
         return {"status": "ok", "version": __version__,
-                "router_loaded": state["router"] is not None, "churn_loaded": state["churn"] is not None}
+                "router_loaded": state["router"] is not None, "churn_loaded": state["churn"] is not None,
+                "models": models}
 
     @app.post("/route", response_model=RouteResponse)
     def route(req: RouteRequest):

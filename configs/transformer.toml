@@ -1,13 +1,13 @@
-# Optional DistilBERT fine-tune (`python -m bankcx train-transformer`). CPU settings.
+# DistilBERT rung (`python -m bankcx train-transformer`), meant for a GPU: notebooks/finetune_colab.ipynb.
 
 base_model = "distilbert-base-uncased"
-seed = 42
+seeds = [0, 1, 2, 3, 4]   # model initialisation / data order; the train/validation split is fixed
+split_seed = 42
 cpu_threads = 4
 val_share = 0.10
 max_length = 64
 batch_size = 32
-epochs = 3
+epochs = 4
 learning_rate = 5e-5
 weight_decay = 0.01
 warmup_share = 0.06
-target_automated_accuracy = 0.95

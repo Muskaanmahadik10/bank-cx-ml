@@ -9,6 +9,7 @@ CV numbers describe the procedure that is shipped.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -75,7 +76,7 @@ class Calibrator:
     """Maps a raw model probability to a calibrated one."""
 
     method: str = "none"
-    model: object | None = None
+    model: Any = None
 
     def fit(self, p: np.ndarray, y) -> Calibrator:
         if self.method == "isotonic":

@@ -1,0 +1,30 @@
+{
+  "hardware": {
+    "cpu": "11th Gen Intel(R) Core(TM) i3-1115G4 @ 3.00GHz",
+    "logical_cpus": 4,
+    "os": "Windows-11",
+    "python": "3.13.14"
+  },
+  "tool": "locust (headless)",
+  "users": 10,
+  "duration_s": 60,
+  "server": "uvicorn, 1 worker, same machine as the load generator",
+  "endpoints": {
+    "/churn-score (1 customer)": {
+      "requests": 510,
+      "failures": 0,
+      "p50_ms": 270.0,
+      "p95_ms": 1300.0,
+      "p99_ms": 1900.0,
+      "requests_per_second": 8.919646053646673
+    },
+    "/route (1 message)": {
+      "requests": 1392,
+      "failures": 0,
+      "p50_ms": 37.0,
+      "p95_ms": 230.0,
+      "p99_ms": 720.0,
+      "requests_per_second": 24.345386875835626
+    }
+  }
+}
