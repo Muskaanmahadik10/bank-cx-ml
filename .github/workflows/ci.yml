@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  PYTHONPATH: src   # the package is run from source (`python -m bankcx ...`), not pip-installed
+
 jobs:
   lint:
     runs-on: ubuntu-latest

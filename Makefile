@@ -1,5 +1,6 @@
 # Shortcuts. Every target is a plain `python -m bankcx ...` command, so Windows users can run those directly.
 PY ?= python
+export PYTHONPATH := src
 
 .PHONY: install data train train-fast experiments reproduce report check lint typecheck test smoke latency loadtest docker up
 
