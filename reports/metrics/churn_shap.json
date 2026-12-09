@@ -1,0 +1,26 @@
+{
+  "mean_abs_shap": {
+    "NumOfProducts": 0.7812649211500493,
+    "Age": 0.7812355526476449,
+    "IsActiveMember": 0.37104023016934184,
+    "Balance": 0.24129754408531018,
+    "Geography": 0.22003142342206694,
+    "EstimatedSalary": 0.10819417623121831,
+    "CreditScore": 0.09740370521162356,
+    "Tenure": 0.04782460399383537,
+    "HasCrCard": 0.020656766263495406
+  },
+  "corr_value_vs_shap": {
+    "NumOfProducts": -0.24010707383417781,
+    "Age": 0.8200733388246763,
+    "IsActiveMember": -0.9163742977364618,
+    "Balance": 0.5044458244497371,
+    "Geography": null,
+    "EstimatedSalary": 0.3464420211988556,
+    "CreditScore": -0.42546910467808063,
+    "Tenure": -0.36426751685879344,
+    "HasCrCard": -0.817408728183675
+  },
+  "max_abs_diff_shap_vs_lightgbm_contrib": 0.0,
+  "rows": 2000
+}

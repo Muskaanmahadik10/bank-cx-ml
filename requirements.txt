@@ -1,0 +1,12 @@
+# Runtime (API, dashboard, training of the TF-IDF router and churn models). Versions used for the reported results.
+numpy==2.5.5
+pandas==3.1.2
+scipy==1.18.1
+scikit-learn==1.9.1
+lightgbm==4.7.0
+joblib==1.6.0
+matplotlib==3.11.2
+fastapi==0.166.0
+uvicorn==0.56.0
+pydantic==2.14.4
+streamlit==1.68.0

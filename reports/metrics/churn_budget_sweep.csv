@@ -1,0 +1,101 @@
+budget,strategy,net_benefit,contacted
+2000.0,model: expected net value,6384.039600000002,26.0
+2000.0,model: churn probability only,4491.20102,26.0
+2000.0,"rule: inactive members, highest balance first",973.3266000000003,26.0
+2000.0,upper bound: knows who will leave,8423.23608,26.0
+2000.0,random contact (mean of 200 draws),-848.2273079,26.0
+4000.0,model: expected net value,11129.874240000003,53.0
+4000.0,model: churn probability only,8826.13206,53.0
+4000.0,"rule: inactive members, highest balance first",2998.4711400000006,53.0
+4000.0,upper bound: knows who will leave,15592.620060000001,53.0
+4000.0,random contact (mean of 200 draws),-1677.5351022,53.0
+6000.0,model: expected net value,16335.29274,80.0
+6000.0,model: churn probability only,11184.178499999998,80.0
+6000.0,"rule: inactive members, highest balance first",3436.6897200000003,80.0
+6000.0,upper bound: knows who will leave,22092.48748,80.0
+6000.0,random contact (mean of 200 draws),-2693.1577648,80.0
+8000.0,model: expected net value,19573.201520000002,106.0
+8000.0,model: churn probability only,13808.09418,106.0
+8000.0,"rule: inactive members, highest balance first",4158.252200000001,106.0
+8000.0,upper bound: knows who will leave,27952.913080000006,106.0
+8000.0,random contact (mean of 200 draws),-3508.8697878999997,106.0
+10000.0,model: expected net value,22872.422560000014,133.0
+10000.0,model: churn probability only,15947.297380000004,133.0
+10000.0,"rule: inactive members, highest balance first",4085.670540000001,133.0
+10000.0,upper bound: knows who will leave,33684.45212,133.0
+10000.0,random contact (mean of 200 draws),-4230.0738088,133.0
+12000.0,model: expected net value,26050.502679999998,160.0
+12000.0,model: churn probability only,18926.76514,160.0
+12000.0,"rule: inactive members, highest balance first",4914.007880000001,160.0
+12000.0,upper bound: knows who will leave,39020.98378000001,160.0
+12000.0,random contact (mean of 200 draws),-5020.8171217,160.0
+14000.0,model: expected net value,28440.758540000003,186.0
+14000.0,model: churn probability only,20763.141240000004,186.0
+14000.0,"rule: inactive members, highest balance first",4202.269100000001,186.0
+14000.0,upper bound: knows who will leave,43841.52034,186.0
+14000.0,random contact (mean of 200 draws),-6059.756340399999,186.0
+16000.0,model: expected net value,29804.262879999995,213.0
+16000.0,model: churn probability only,22684.890180000002,213.0
+16000.0,"rule: inactive members, highest balance first",4281.893519999998,213.0
+16000.0,upper bound: knows who will leave,48538.05532,213.0
+16000.0,random contact (mean of 200 draws),-6864.018011499999,213.0
+18000.0,model: expected net value,30544.802200000006,240.0
+18000.0,model: churn probability only,24206.520740000007,240.0
+18000.0,"rule: inactive members, highest balance first",4964.277119999999,240.0
+18000.0,upper bound: knows who will leave,52930.67169999999,240.0
+18000.0,random contact (mean of 200 draws),-7765.254793899999,240.0
+20000.0,model: expected net value,30741.252680000005,266.0
+20000.0,model: churn probability only,24251.572260000008,266.0
+20000.0,"rule: inactive members, highest balance first",6522.266280000007,266.0
+20000.0,upper bound: knows who will leave,56679.812739999994,266.0
+20000.0,random contact (mean of 200 draws),-8594.7892101,266.0
+22000.0,model: expected net value,31110.217780000006,293.0
+22000.0,model: churn probability only,25037.170100000003,293.0
+22000.0,"rule: inactive members, highest balance first",6183.470920000007,293.0
+22000.0,upper bound: knows who will leave,59313.21636000002,293.0
+22000.0,random contact (mean of 200 draws),-9505.1815138,293.0
+24000.0,model: expected net value,30749.26468,320.0
+24000.0,model: churn probability only,25462.93378,320.0
+24000.0,"rule: inactive members, highest balance first",5793.607480000006,320.0
+24000.0,upper bound: knows who will leave,59646.66162000001,300.0
+24000.0,random contact (mean of 200 draws),-10441.4966758,320.0
+26000.0,model: expected net value,30345.31522000002,346.0
+26000.0,model: churn probability only,25348.55156,346.0
+26000.0,"rule: inactive members, highest balance first",6541.34188,346.0
+26000.0,upper bound: knows who will leave,59646.66162000001,300.0
+26000.0,random contact (mean of 200 draws),-11216.8670566,346.0
+28000.0,model: expected net value,31630.581200000008,364.0
+28000.0,model: churn probability only,25568.48834000001,373.0
+28000.0,"rule: inactive members, highest balance first",6901.064640000011,373.0
+28000.0,upper bound: knows who will leave,59646.66162000001,300.0
+28000.0,random contact (mean of 200 draws),-12110.1130748,373.0
+30000.0,model: expected net value,31630.581200000008,364.0
+30000.0,model: churn probability only,24702.551180000002,400.0
+30000.0,"rule: inactive members, highest balance first",7186.589740000003,400.0
+30000.0,upper bound: knows who will leave,59646.66162000001,300.0
+30000.0,random contact (mean of 200 draws),-12986.145794499998,400.0
+32000.0,model: expected net value,31630.581200000008,364.0
+32000.0,model: churn probability only,23427.445340000006,426.0
+32000.0,"rule: inactive members, highest balance first",8747.217080000002,426.0
+32000.0,upper bound: knows who will leave,59646.66162000001,300.0
+32000.0,random contact (mean of 200 draws),-13819.763545200001,426.0
+34000.0,model: expected net value,31630.581200000008,364.0
+34000.0,model: churn probability only,22693.26814,453.0
+34000.0,"rule: inactive members, highest balance first",9647.018180000006,453.0
+34000.0,upper bound: knows who will leave,59646.66162000001,300.0
+34000.0,random contact (mean of 200 draws),-14674.473916199999,453.0
+36000.0,model: expected net value,31630.581200000008,364.0
+36000.0,model: churn probability only,23523.14658,480.0
+36000.0,"rule: inactive members, highest balance first",9971.219160000008,480.0
+36000.0,upper bound: knows who will leave,59646.66162000001,300.0
+36000.0,random contact (mean of 200 draws),-15524.839020099998,480.0
+38000.0,model: expected net value,31630.581200000008,364.0
+38000.0,model: churn probability only,22946.224280000002,506.0
+38000.0,"rule: inactive members, highest balance first",9149.545259999999,506.0
+38000.0,upper bound: knows who will leave,59646.66162000001,300.0
+38000.0,random contact (mean of 200 draws),-16450.829030399997,506.0
+40000.0,model: expected net value,31630.581200000008,364.0
+40000.0,model: churn probability only,21751.976240000018,533.0
+40000.0,"rule: inactive members, highest balance first",8648.572119999997,533.0
+40000.0,upper bound: knows who will leave,59646.66162000001,300.0
+40000.0,random contact (mean of 200 draws),-17195.8804676,533.0

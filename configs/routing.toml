@@ -1,0 +1,12 @@
+# Query-routing settings. Change and re-run `python -m bankcx train-router`.
+
+seed = 42
+cv_folds = 5
+
+# LinearSVC regularisation values tried in cross-validation on the training split.
+svc_c_grid = [0.25, 0.5, 1.0]
+
+# Queries whose confidence is below the threshold go to a human agent.
+# The threshold is the lowest one whose automatically routed slice reaches this accuracy
+# on out-of-fold training predictions (the test set is not used to pick it).
+target_automated_accuracy = 0.95

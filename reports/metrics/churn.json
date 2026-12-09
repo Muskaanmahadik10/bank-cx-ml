@@ -1,0 +1,356 @@
+{
+  "data": {
+    "rows": 10000,
+    "churn_rate": 0.2037,
+    "train_rows": 8000,
+    "test_rows": 2000,
+    "excluded_features": [
+      "Gender"
+    ]
+  },
+  "cv": {
+    "logreg/none": {
+      "roc_auc": {
+        "mean": 0.8462477487455576,
+        "std": 0.010966684491028543
+      },
+      "pr_auc": {
+        "mean": 0.6685449348905983,
+        "std": 0.01621084677096845
+      },
+      "brier": {
+        "mean": 0.10841427973939677,
+        "std": 0.003263834563171193
+      },
+      "log_loss": {
+        "mean": 0.35516432086174665,
+        "std": 0.010105347016159021
+      },
+      "ece": {
+        "mean": 0.01853540350123589,
+        "std": 0.004604952012000919
+      }
+    },
+    "logreg/sigmoid": {
+      "roc_auc": {
+        "mean": 0.84597759821248,
+        "std": 0.010870386241817532
+      },
+      "pr_auc": {
+        "mean": 0.6669593561048932,
+        "std": 0.01591653202537534
+      },
+      "brier": {
+        "mean": 0.108688836431475,
+        "std": 0.0032560954881935135
+      },
+      "log_loss": {
+        "mean": 0.3566789160217303,
+        "std": 0.010762365101947434
+      },
+      "ece": {
+        "mean": 0.022211932471620427,
+        "std": 0.009409368669386953
+      }
+    },
+    "logreg/isotonic": {
+      "roc_auc": {
+        "mean": 0.8436228101434061,
+        "std": 0.010404667337245963
+      },
+      "pr_auc": {
+        "mean": 0.6355432428356416,
+        "std": 0.016348754955731272
+      },
+      "brier": {
+        "mean": 0.10994149727741402,
+        "std": 0.003584973095786588
+      },
+      "log_loss": {
+        "mean": 0.37540971852340416,
+        "std": 0.010906173205108427
+      },
+      "ece": {
+        "mean": 0.02672973661734559,
+        "std": 0.011606277380863127
+      }
+    },
+    "lightgbm/none": {
+      "roc_auc": {
+        "mean": 0.863498858722347,
+        "std": 0.009378084286987758
+      },
+      "pr_auc": {
+        "mean": 0.700393106378757,
+        "std": 0.023101198991083288
+      },
+      "brier": {
+        "mean": 0.10233403278341828,
+        "std": 0.004525460960140105
+      },
+      "log_loss": {
+        "mean": 0.3367449773656263,
+        "std": 0.011809783121704793
+      },
+      "ece": {
+        "mean": 0.019368185317770282,
+        "std": 0.0028709109525507123
+      }
+    },
+    "lightgbm/sigmoid": {
+      "roc_auc": {
+        "mean": 0.8602878716375649,
+        "std": 0.008860729290563646
+      },
+      "pr_auc": {
+        "mean": 0.696733263664238,
+        "std": 0.020753563623353722
+      },
+      "brier": {
+        "mean": 0.1032292544657557,
+        "std": 0.0041789054981758765
+      },
+      "log_loss": {
+        "mean": 0.3402531921945563,
+        "std": 0.01101325470170354
+      },
+      "ece": {
+        "mean": 0.01829281822539136,
+        "std": 0.007779867985481422
+      }
+    },
+    "lightgbm/isotonic": {
+      "roc_auc": {
+        "mean": 0.8589599926804132,
+        "std": 0.009786218438421005
+      },
+      "pr_auc": {
+        "mean": 0.6673608984193726,
+        "std": 0.018107311067996703
+      },
+      "brier": {
+        "mean": 0.10397952151906575,
+        "std": 0.0037375904897562428
+      },
+      "log_loss": {
+        "mean": 0.35607531093135086,
+        "std": 0.01153961228982843
+      },
+      "ece": {
+        "mean": 0.02279581296485312,
+        "std": 0.006131239591943854
+      }
+    }
+  },
+  "selected_model": "lightgbm/none",
+  "selection_rule": "model family by CV PR-AUC, then calibration method by CV Brier score",
+  "test": {
+    "logreg/none": {
+      "roc_auc": 0.8466617619159992,
+      "pr_auc": 0.6819800786516083,
+      "brier": 0.10655856259510299,
+      "log_loss": 0.3511178461067996,
+      "ece": 0.01981270411345007
+    },
+    "logreg/sigmoid": {
+      "roc_auc": 0.846735795888338,
+      "pr_auc": 0.6815331785750944,
+      "brier": 0.10655225031832276,
+      "log_loss": 0.35071928430956845,
+      "ece": 0.020651148210574923
+    },
+    "logreg/isotonic": {
+      "roc_auc": 0.8453013876742692,
+      "pr_auc": 0.6568607057608662,
+      "brier": 0.10535752952917633,
+      "log_loss": 0.3474764750330478,
+      "ece": 0.010069637282644789
+    },
+    "lightgbm/none": {
+      "roc_auc": 0.8632924141398717,
+      "pr_auc": 0.7138782935346655,
+      "brier": 0.10021925591302513,
+      "log_loss": 0.3324820183195377,
+      "ece": 0.011598566610970994
+    },
+    "lightgbm/sigmoid": {
+      "roc_auc": 0.8578262391821714,
+      "pr_auc": 0.7060625526742916,
+      "brier": 0.10222358543252599,
+      "log_loss": 0.3379214557364603,
+      "ece": 0.01824953946110965
+    },
+    "lightgbm/isotonic": {
+      "roc_auc": 0.8566949075423652,
+      "pr_auc": 0.6769182518293193,
+      "brier": 0.10219000564936978,
+      "log_loss": 0.3566481173788119,
+      "ece": 0.024647042703069347
+    }
+  },
+  "test_capture": [
+    {
+      "share_contacted": 0.1,
+      "churn_rate_in_top": 0.845,
+      "lift": 4.152334152334152,
+      "share_of_churners_captured": 0.4152334152334152
+    },
+    {
+      "share_contacted": 0.2,
+      "churn_rate_in_top": 0.6425,
+      "lift": 3.157248157248157,
+      "share_of_churners_captured": 0.6314496314496314
+    }
+  ],
+  "risk_bands": {
+    "high": 258,
+    "medium": 264,
+    "low": 1478
+  },
+  "campaign_assumptions": {
+    "currency": "EUR",
+    "budget": 20000.0,
+    "contact_cost": 15.0,
+    "offer_cost": 100.0,
+    "offer_acceptance_rate": 0.6,
+    "save_rate": 0.2,
+    "horizon_years": 2,
+    "base_annual_margin": 50.0,
+    "balance_margin_rate": 0.005,
+    "product_margin": 15.0
+  },
+  "campaign": {
+    "model: expected net value": {
+      "contacted": 266,
+      "churners_reached": 179,
+      "share_of_all_churners_reached": 0.4398034398034398,
+      "precision": 0.6729323308270677,
+      "cost": 19950.0,
+      "retained_value": 50691.252680000005,
+      "net_benefit": 30741.252680000005,
+      "roi": 1.5409149213032585
+    },
+    "model: churn probability only": {
+      "contacted": 266,
+      "churners_reached": 203,
+      "share_of_all_churners_reached": 0.4987714987714988,
+      "precision": 0.7631578947368421,
+      "cost": 19950.0,
+      "retained_value": 44201.57226000001,
+      "net_benefit": 24251.572260000008,
+      "roi": 1.2156176571428576
+    },
+    "rule: inactive members, highest balance first": {
+      "contacted": 266,
+      "churners_reached": 80,
+      "share_of_all_churners_reached": 0.19656019656019655,
+      "precision": 0.3007518796992481,
+      "cost": 19950.0,
+      "retained_value": 26472.266280000007,
+      "net_benefit": 6522.266280000007,
+      "roi": 0.3269306406015041
+    },
+    "upper bound: knows who will leave": {
+      "contacted": 266,
+      "churners_reached": 266,
+      "share_of_all_churners_reached": 0.6535626535626535,
+      "precision": 1.0,
+      "cost": 19950.0,
+      "retained_value": 76629.81274,
+      "net_benefit": 56679.812739999994,
+      "roi": 2.841093370426065
+    },
+    "random contact (mean of 200 draws)": {
+      "contacted": 266.0,
+      "churners_reached": 54.355,
+      "share_of_all_churners_reached": 0.13355036855036853,
+      "precision": 0.20434210526315788,
+      "cost": 19950.0,
+      "retained_value": 11355.2107899,
+      "net_benefit": -8594.7892101,
+      "roi": -0.4308165017593984
+    }
+  },
+  "break_even_save_rate": 0.03,
+  "save_rate_sensitivity": [
+    {
+      "save_rate": 0.05,
+      "model: expected net value": 66.90884000000005,
+      "model: churn probability only": -8899.606934999998,
+      "rule: inactive members, highest balance first": -13331.933429999997,
+      "upper bound: knows who will leave": 1032.9264000000012,
+      "random contact (mean of 200 draws)": -17111.197302525
+    },
+    {
+      "save_rate": 0.1,
+      "model: expected net value": 7374.288059999999,
+      "model: churn probability only": 2150.786130000004,
+      "rule: inactive members, highest balance first": -6713.866859999996,
+      "upper bound: knows who will leave": 18364.906369999997,
+      "random contact (mean of 200 draws)": -14272.394605049998
+    },
+    {
+      "save_rate": 0.2,
+      "model: expected net value": 30741.252680000005,
+      "model: churn probability only": 24251.572260000008,
+      "rule: inactive members, highest balance first": 6522.266280000007,
+      "upper bound: knows who will leave": 56679.812739999994,
+      "random contact (mean of 200 draws)": -8594.7892101
+    },
+    {
+      "save_rate": 0.3,
+      "model: expected net value": 56086.87901999999,
+      "model: churn probability only": 46352.35839000001,
+      "rule: inactive members, highest balance first": 19758.39942000001,
+      "upper bound: knows who will leave": 94994.71910999998,
+      "random contact (mean of 200 draws)": -2917.18381515
+    }
+  ],
+  "group_check": {
+    "Gender": [
+      {
+        "group": "Female",
+        "n": 930,
+        "actual_churn_rate": 0.25053763440860216,
+        "mean_predicted": 0.21585826311711587,
+        "roc_auc": 0.8667495889803634,
+        "contact_rate": 0.14408602150537633
+      },
+      {
+        "group": "Male",
+        "n": 1070,
+        "actual_churn_rate": 0.16261682242990655,
+        "mean_predicted": 0.19209727596846596,
+        "roc_auc": 0.8623768472906403,
+        "contact_rate": 0.1233644859813084
+      }
+    ],
+    "Geography": [
+      {
+        "group": "France",
+        "n": 1021,
+        "actual_churn_rate": 0.1714005876591577,
+        "mean_predicted": 0.15980714037530344,
+        "roc_auc": 0.8531881121242822,
+        "contact_rate": 0.07149853085210578
+      },
+      {
+        "group": "Germany",
+        "n": 504,
+        "actual_churn_rate": 0.2996031746031746,
+        "mean_predicted": 0.31653428286720436,
+        "roc_auc": 0.8644541583025346,
+        "contact_rate": 0.30952380952380953
+      },
+      {
+        "group": "Spain",
+        "n": 475,
+        "actual_churn_rate": 0.1705263157894737,
+        "mean_predicted": 0.1759913707303591,
+        "roc_auc": 0.8628814940151657,
+        "contact_rate": 0.07789473684210527
+      }
+    ]
+  },
+  "train_seconds": 15.2
+}

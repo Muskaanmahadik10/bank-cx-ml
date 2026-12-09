@@ -1,0 +1,13 @@
+# Optional DistilBERT fine-tune (`python -m bankcx train-transformer`). CPU settings.
+
+base_model = "distilbert-base-uncased"
+seed = 42
+cpu_threads = 4
+val_share = 0.10
+max_length = 64
+batch_size = 32
+epochs = 3
+learning_rate = 5e-5
+weight_decay = 0.01
+warmup_share = 0.06
+target_automated_accuracy = 0.95

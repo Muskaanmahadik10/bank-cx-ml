@@ -1,0 +1,27 @@
+# Retention-campaign assumptions. EVERY number here is an editable placeholder for illustration,
+# not a figure from a real bank. Replace them with the client's own numbers before using the output.
+# The dataset does not state a currency; amounts are treated as EUR.
+
+currency = "EUR"
+
+# Total money available for the campaign (contact + offer costs).
+budget = 20000.0
+
+# Cost of one outbound contact (agent time, call, follow-up).
+contact_cost = 15.0
+
+# Cost of the retention offer (e.g. a year of waived fees) for one customer who accepts it,
+# and the share of contacted customers expected to accept it.
+offer_cost = 100.0
+offer_acceptance_rate = 0.60
+
+# Share of customers who WOULD have left but stay because they were contacted.
+# This is the most uncertain number; the report gives the break-even value and a sensitivity table.
+save_rate = 0.20
+
+# Value of keeping a customer = horizon_years x (base_annual_margin
+#   + balance_margin_rate x Balance + product_margin x NumOfProducts). Not discounted.
+horizon_years = 2
+base_annual_margin = 50.0
+balance_margin_rate = 0.005
+product_margin = 15.0

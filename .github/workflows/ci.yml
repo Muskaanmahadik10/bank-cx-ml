@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check .
+      - name: Tests (synthetic fixtures, no downloads)
+        run: pytest --cov=bankcx --cov-report=xml --cov-report=term
+      - name: Upload coverage
+        if: matrix.python-version == '3.13'
+        uses: codecov/codecov-action@v5
+        with:
+          files: coverage.xml
+          fail_ci_if_error: false
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (downloads data and trains the models)
+        run: docker build -t bank-cx-ml:ci .
+      - name: Start API
+        run: |
+          docker run -d --name api -p 8000:8000 bank-cx-ml:ci
+          for i in $(seq 1 30); do curl -fs http://localhost:8000/health && break; sleep 2; done
+      - name: Smoke test the endpoints
+        run: |
+          curl -fs -X POST http://localhost:8000/route -H 'Content-Type: application/json' \
+            -d '{"queries": ["my card still has not arrived"]}' | tee route.json
+          grep -q '"intent":"card_arrival"' route.json
+          curl -fs -X POST http://localhost:8000/churn-score -H 'Content-Type: application/json' \
+            -d '{"customers": [{"CreditScore": 600, "Geography": "Germany", "Age": 52, "Tenure": 3, "Balance": 120000, "NumOfProducts": 1, "HasCrCard": 1, "IsActiveMember": 0, "EstimatedSalary": 90000}]}' \
+            | tee churn.json
+          grep -q '"churn_probability"' churn.json
+      - name: Results in the README are reproduced by the build
+        run: docker exec api python -m bankcx report --check
