@@ -23,6 +23,8 @@ def main(argv: list[str] | None = None) -> int:
     ta = sub.add_parser("train-all", help="download + train-router + train-churn")
     ta.add_argument("--fast", action="store_true", help="router in fast mode")
     sub.add_parser("experiments-routing", help="baseline ladder, CIs, paired tests, ablation, slices, behaviour")
+    sub.add_parser("messy-check", help="shipped router on the 52 self-written messy messages (docs/MESSY_SET.md)")
+    sub.add_parser("showcase", help="score the three README example queries with the shipped router")
     sub.add_parser("negation-check", help="error-analysis follow-up: router vs DistilBERT on negated queries")
     sub.add_parser("experiments-churn", help="baseline ladder, seeds, CIs, ablation, slices, leakage audit, drift")
     sub.add_parser("reproduce", help="regenerate every results file and the README tables from raw data")
@@ -68,6 +70,14 @@ def main(argv: list[str] | None = None) -> int:
         from bankcx.routing import experiments
 
         experiments.run()
+    if a.cmd == "messy-check":
+        from bankcx.routing import messy
+
+        messy.run()
+    if a.cmd == "showcase":
+        from bankcx.routing import showcase
+
+        showcase.run()
     if a.cmd == "negation-check":
         from bankcx.routing import negation
 

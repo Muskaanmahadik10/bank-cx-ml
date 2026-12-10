@@ -17,7 +17,7 @@ def main() -> int:
     from bankcx.data import download
     from bankcx.latency import measure_in_process
     from bankcx.report import main as report_main
-    from bankcx.routing import baseline, negation
+    from bankcx.routing import baseline, messy, negation, showcase
     from bankcx.routing import experiments as routing_experiments
 
     steps: list[tuple[str, Callable]] = [
@@ -26,6 +26,8 @@ def main() -> int:
         ("train churn", churn_train.train),
         ("routing experiments", routing_experiments.run),
         ("negation check", negation.run),
+        ("README examples", showcase.run),
+        ("messy-message check", messy.run),
         ("churn experiments", churn_experiments.run),
         ("in-process latency", measure_in_process),
     ]

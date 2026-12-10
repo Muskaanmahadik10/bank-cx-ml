@@ -68,6 +68,9 @@ It is a portfolio project on public data, not client work. The bank and the mone
   - Test macro-F1 0.915 [0.904, 0.924], against 0.413 for the keyword rule. On the deduplicated test set it is 0.908.
   - LinearSVC vs LR: +0.003 [-0.003, +0.008] in LR's favour (p 0.26, McNemar p 0.27), a tie. I shipped the
     simpler, natively probabilistic LR.
+- **Messy messages (52, self-written):** typos, two requests in one, out-of-scope, Singlish and Indian/Taiwan
+  English. Hand-off rises to 33 % [21, 46] and 30 of the 35 automatic routes are right (86 % [73, 97]). 8 of 10
+  out-of-scope messages were handed off. Small set, so I present it as a stress test, not a benchmark.
 - **DistilBERT (5 seeds):** test macro-F1 0.916 ± 0.003 across seeds. Against the shipped model it is +0.004
   [-0.006, +0.014] (p 0.45, McNemar p 0.46), another tie, and it is slower on CPU (p95 69 ms vs 5 ms). Not adopted.
   It also did not fix the negation errors the error analysis pointed to (McNemar p 0.50 on those queries).

@@ -204,6 +204,23 @@ def negation_lines(neg: dict | None) -> list[str]:
                 f"On the other {r['n']:,} queries: {pci(r['shipped_accuracy'])} vs {pci(r['distilbert_accuracy_seed0'])}."]
 
 
+def messy_lines(messy: dict | None) -> list[str]:
+    """Small self-written stress set (docs/MESSY_SET.md): hand-off rate and accuracy of the automatic routes."""
+    if not messy:
+        return []
+    names = {"typo": "Typos", "multi_intent": "Two requests in one message", "out_of_scope": "Out of scope (right answer: hand off)",
+             "singlish": "Singlish phrasing", "indian_english": "Indian-English phrasing", "taiwan_english": "Taiwan-English phrasing"}
+    out = ["", f"**Messy messages** ({messy['overall']['n']} self-written, labelled before scoring; `docs/MESSY_SET.md`). "
+               "Small set, so the intervals are wide:", "",
+           "| Messages | n | Handed off [CI] | Right when routed automatically [CI] |", "|---|---|---|---|"]
+    for key, g in [*messy["by_category"].items(), ("all", messy["overall"])]:
+        acc = f"{g['auto_correct']}/{g['auto_routed']}"
+        if g["auto_routed"] >= 10:  # no interval for tiny groups
+            acc += f" = {pci(g['automated_accuracy'], 0)}"
+        out.append(f"| {'**All**' if key == 'all' else names.get(key, key)} | {g['n']} | {pci(g['handoff_rate'], 0)} | {acc} |")
+    return out
+
+
 def churn_section(ch: dict, cx: dict, shap: dict | None) -> list[str]:
     lad, cmp_ = cx["ladder"], cx["comparisons"]
     lines = [
@@ -313,6 +330,38 @@ def criteria_lines(rows) -> list[str]:
     return out
 
 
+def key_finding(rx: dict, cx: dict, ex: dict | None, messy: dict | None) -> list[str]:
+    """Top of the README: the human hand-off first, then three real examples, then the churn caveat."""
+    shipped = rx["shipped"]
+    h, t = rx["handoff"][shipped], rx["ladder"][shipped]["test"]
+    lines = [f"**Key finding.** On the {rx['dedup']['test_rows']:,} Banking77 test queries the router handles "
+             f"**{pci(h['coverage'])}** of messages on its own, at **{pci(h['automated_accuracy'])}** accuracy on that "
+             f"subset, and hands the uncertain rest to a person (confidence below {h['threshold']:.2f}). Routing every message "
+             f"automatically would be right {pci(t['accuracy'])} of the time: the hand-off is what raises the accuracy of "
+             "what goes out unchecked."]
+    if messy:
+        m = messy["overall"]
+        lines.append(f"On {m['n']} messy self-written messages (typos, two requests in one, out-of-scope, Singlish and "
+                     f"Indian/Taiwan-English phrasing; `docs/MESSY_SET.md`) it hands off {pci(m['handoff_rate'], 0)} and is "
+                     f"right on {pci(m['automated_accuracy'], 0)} of the rest: real inboxes will need the person more often.")
+    if ex:
+        lines += ["", "| Case | Test query | True intent | Model's top guess (confidence) | What happened | Why |",
+                  "|---|---|---|---|---|---|"]
+        for e in ex["examples"]:
+            what = "sent to a person" if e["handoff_to_human"] else f"routed to `{e['route_to']}`"
+            what += " (correct)" if e["predicted_intent"] == e["true_intent"] else (
+                " (would have been wrong)" if e["handoff_to_human"] else " (**wrong**)")
+            lines.append(f"| {e['case']} | {e['query']} | `{e['true_intent']}` | `{e['predicted_intent']}` ({e['confidence']:.2f}) "
+                         f"| {what} | {e['why']} |")
+    full = cx["ladder"]["lightgbm"]["test"]["pr_auc"]
+    post = cx["ablation"]["possibly post-event (Balance, NumOfProducts, IsActiveMember)"]
+    lines += ["", f"**Churn, read with care.** The churn model ranks well (hold-out PR-AUC {fmt_ci(full)}), but it drops to "
+                  f"{fmt_ci(post['pr_auc'])} without three features whose timing cannot be checked (Balance, NumOfProducts, "
+                  "IsActiveMember may be recorded after the customer decided to leave). The retention ROI is a **simulation** "
+                  "with placeholder costs and an assumed save rate, not a measured result."]
+    return lines
+
+
 def key_figures(rx: dict, ch: dict, cx: dict) -> list[str]:
     h = rx["handoff"][rx["shipped"]]
     cap = {c["share_contacted"]: c for c in ch["test_capture"]}
@@ -330,7 +379,7 @@ def key_figures(rx: dict, ch: dict, cx: dict) -> list[str]:
         f"{h['expected_minutes']['ci_high']:.1f}).",
         f"- **Customers at risk of leaving:** calling the 10 % of customers the model ranks highest reaches "
         f"**{pct(cap[0.1]['share_of_churners_captured'], 0)}** of the people who actually left (10 % if you pick at random).",
-        f"- **Campaign value (example numbers):** with a {money(ch['campaign_assumptions']['budget'], cur)} budget on "
+        f"- **Campaign value (simulation with example numbers):** with a {money(ch['campaign_assumptions']['budget'], cur)} budget on "
         f"{ch['data']['test_rows']:,} test customers, the model's call list comes out at about "
         f"**{money(camp['net_benefit']['value'], cur)}** of customer value kept after costs (range "
         f"{money(camp['net_benefit']['ci_low'], cur)} to {money(camp['net_benefit']['ci_high'], cur)}), and "
@@ -434,6 +483,11 @@ def figures(shipped_json: dict, rx: dict, distil: dict | None) -> None:
 
 # ---------------------------------------------------------------------------------------------------- main
 def build() -> tuple[str, str, str]:
+    results, keyfig, card, _ = build_all()
+    return results, keyfig, card
+
+
+def build_all() -> tuple[str, str, str, str]:
     rx, ch, cx = _load("routing_experiments"), _load("churn"), _load("churn_experiments")
     if not (rx and ch and cx):
         raise SystemExit("results missing: run `python -m bankcx reproduce` first")
@@ -443,9 +497,12 @@ def build() -> tuple[str, str, str]:
     distil, shap = _load("routing_distilbert"), _load("churn_shap")
     lat, http = _load("latency_inprocess"), _load("latency_http")
     results = (routing_section(rx, shipped_json, distil) + negation_lines(_load("routing_negation"))
+               + messy_lines(_load("routing_messy"))
                + churn_section(ch, cx, shap) + latency_lines(lat, http)
                + criteria_lines(ship_criteria(rx, ch, cx, lat)))
-    return "\n".join(results), "\n".join(key_figures(rx, ch, cx)), "\n".join(card_section(rx, shipped_json, ch, cx))
+    finding = key_finding(rx, cx, _load("routing_examples"), _load("routing_messy"))
+    return ("\n".join(results), "\n".join(key_figures(rx, ch, cx)), "\n".join(card_section(rx, shipped_json, ch, cx)),
+            "\n".join(finding))
 
 
 def _replace(text: str, tag: str, body: str) -> str:
@@ -456,9 +513,9 @@ def _replace(text: str, tag: str, body: str) -> str:
 
 
 def main(check: bool = False) -> int:
-    results, keyfig, card = build()
-    targets = [(ROOT / "README.md", "RESULTS", results), (ROOT / "CLIENT_REPORT.md", "KEYFIGURES", keyfig),
-               (ROOT / "MODEL_CARD.md", "CARDMETRICS", card)]
+    results, keyfig, card, finding = build_all()
+    targets = [(ROOT / "README.md", "KEYFINDING", finding), (ROOT / "README.md", "RESULTS", results),
+               (ROOT / "CLIENT_REPORT.md", "KEYFIGURES", keyfig), (ROOT / "MODEL_CARD.md", "CARDMETRICS", card)]
     stale = []
     for path, tag, body in targets:
         old = path.read_text(encoding="utf-8")

@@ -2,14 +2,26 @@
 
 [![CI](https://github.com/Muskaanmahadik10/bank-cx-ml/actions/workflows/ci.yml/badge.svg)](https://github.com/Muskaanmahadik10/bank-cx-ml/actions/workflows/ci.yml)
 
-A portfolio project set up like a small client engagement. A retail bank wants to:
-
-1. send incoming customer messages to the right service team automatically, with a person handling the
-   uncertain ones;
-2. find customers who are likely to leave, and decide whom to call within a fixed retention budget.
+A portfolio project set up like a small client engagement. A retail bank wants to send incoming customer
+messages to the right service team automatically, **with a person handling the ones the model is unsure about**.
+As a second, smaller question, it wants to know which customers are likely to leave, and whom to call within a
+fixed budget.
 
 It is built on two **public datasets**. There is no real bank or client behind it, and all money figures
 come from placeholder assumptions in `configs/retention_campaign.toml`.
+
+<!-- KEYFINDING:START -->
+**Key finding.** On the 3,080 Banking77 test queries the router handles **91.2 % [90.1, 92.2]** of messages on its own, at **95.6 % [94.9, 96.4]** accuracy on that subset, and hands the uncertain rest to a person (confidence below 0.52). Routing every message automatically would be right 91.5 % [90.5, 92.5] of the time: the hand-off is what raises the accuracy of what goes out unchecked.
+On 52 messy self-written messages (typos, two requests in one, out-of-scope, Singlish and Indian/Taiwan-English phrasing; `docs/MESSY_SET.md`) it hands off 33 % [21, 46] and is right on 86 % [73, 97] of the rest: real inboxes will need the person more often.
+
+| Case | Test query | True intent | Model's top guess (confidence) | What happened | Why |
+|---|---|---|---|---|---|
+| confident and correct | Your exchange rate is totally wrong for my card payment | `card_payment_wrong_exchange_rate` | `card_payment_wrong_exchange_rate` (0.98) | routed to `payments_and_disputes` (correct) | Distinctive wording ('exchange rate', 'card payment') that many training queries share. |
+| unsure, so handed to a person | I was retrieving money and my card wouldn't remove. | `card_swallowed` | `declined_cash_withdrawal` (0.19) | sent to a person (would have been wrong) | Unusual phrasing for a swallowed card. The top guess would have been wrong, so the hand-off saved a misroute. |
+| confident but wrong | can I have a non virtual card? | `order_physical_card` | `getting_virtual_card` (0.99) | routed to `cards` (**wrong**) | Negation: the n-gram features see 'virtual card' and barely weigh 'non' (docs/ERROR_ANALYSIS.md, #6). |
+
+**Churn, read with care.** The churn model ranks well (hold-out PR-AUC 0.714 [0.675, 0.750]), but it drops to 0.475 [0.432, 0.523] without three features whose timing cannot be checked (Balance, NumOfProducts, IsActiveMember may be recorded after the customer decided to leave). The retention ROI is a **simulation** with placeholder costs and an assumed save rate, not a measured result.
+<!-- KEYFINDING:END -->
 
 **Every number in the results section is generated** by `python -m bankcx report` from `results/*.json`, and CI
 fails if the README and the JSON disagree. Every metric has a 95 % bootstrap confidence interval. Model
@@ -19,6 +31,7 @@ comparisons are paired, with p-values.
 |---|---|
 | [docs/PROBLEM.md](docs/PROBLEM.md) | Framing, cost matrix and ship criteria, written before the final runs |
 | [docs/DATASET_CARD.md](docs/DATASET_CARD.md) | Sources, licences, SHA-256 hashes, schema, train/test near-duplicates, churn leakage audit |
+| [docs/MESSY_SET.md](docs/MESSY_SET.md) | 52 self-written messy messages (typos, two requests, out-of-scope, regional English): how the hand-off copes |
 | [docs/ERROR_ANALYSIS.md](docs/ERROR_ANALYSIS.md) | 20 real misrouted queries, a hypothesis for each, what was tried |
 | [MODEL_CARD.md](MODEL_CARD.md) | Both models, metrics with CIs, group checks, ethics, monitoring, production-data plan |
 | [CLIENT_REPORT.md](CLIENT_REPORT.md) | One page for a non-technical manager |
@@ -65,6 +78,18 @@ Deduplication: 256 test queries (8.3 %) are near-copies of a training query (cha
 | 90.0 % [86.7, 93.3] | 100.0 % [100.0, 100.0] | 98.7 % [97.3, 99.7] | 99.3 % [98.3, 100.0] | 97.0 % [96.0, 98.0] | 28/30 |
 
 **Negation check** (`docs/ERROR_ANALYSIS.md`, hypothesis C): on the 673 test queries with a negation or limiting word, the shipped router is right 89.5 % [87.1, 91.5] of the time and DistilBERT 90.3 % [88.1, 92.6] (seed 0; 90.6 % ± 0.5 over seeds); McNemar p 0.504. On the other 2,407 queries: 92.0 % [90.9, 93.1] vs 92.3 % [91.2, 93.4].
+
+**Messy messages** (52 self-written, labelled before scoring; `docs/MESSY_SET.md`). Small set, so the intervals are wide:
+
+| Messages | n | Handed off [CI] | Right when routed automatically [CI] |
+|---|---|---|---|
+| Typos | 12 | 17 % [0, 42] | 8/10 = 80 % [55, 100] |
+| Two requests in one message | 12 | 17 % [0, 42] | 9/10 = 90 % [67, 100] |
+| Out of scope (right answer: hand off) | 10 | 80 % [50, 100] | 0/2 |
+| Singlish phrasing | 6 | 33 % [0, 67] | 4/4 |
+| Indian-English phrasing | 6 | 33 % [0, 67] | 4/4 |
+| Taiwan-English phrasing | 6 | 17 % [0, 50] | 5/5 |
+| **All** | 52 | 33 % [21, 46] | 30/35 = 86 % [73, 97] |
 
 ### 2. Churn prediction (10,000 customers, 20.4 % churn; 8,000 for 5-fold CV, 2,000 hold-out scored once)
 
@@ -147,6 +172,7 @@ All results: `results/*.json`. Every training and experiment run is also appende
 | Data download (SHA-256 pinned), schema checks | `src/bankcx/data.py`, `src/bankcx/schema.py` |
 | Router training, cost-based threshold | `src/bankcx/routing/baseline.py`, `evaluate.py` |
 | Baseline ladder, dedup, CheckList tests, ablation, slices | `src/bankcx/routing/experiments.py`, `baselines.py`, `dedup.py`, `behavior.py` |
+| Messy-message stress set, README examples | `src/bankcx/routing/messy.py`, `showcase.py`, `data/messy/` |
 | DistilBERT (5 seeds, GPU) | `src/bankcx/routing/transformer.py`, `notebooks/finetune_colab.ipynb` |
 | Churn models, calibration choice, reason codes | `src/bankcx/churn/model.py`, `train.py`, `explain.py` |
 | Churn ladder, seeds, leakage audit, ablation, drift | `src/bankcx/churn/experiments.py` |
@@ -240,7 +266,9 @@ The fine-tuned weights (about 270 MB) are not in the repository or the Docker im
 
 - **Banking77 is not a bank's inbox.** The queries are short, single-intent, English and evenly spread over
   77 classes. Real messages are longer, mix several requests, contain account details, and arrive with a very
-  uneven class mix. Expect lower accuracy, and re-check the threshold on the client's own data.
+  uneven class mix. Expect lower accuracy, and re-check the threshold on the client's own data. The small messy
+  set above shows the direction: about a third handed off instead of a tenth. The router also has no
+  "none of the above" class; out-of-scope messages are caught only when its confidence happens to be low.
 - **8 % of the test queries nearly duplicate a training query**, so the official test score is slightly
   optimistic. The deduplicated score is reported next to it.
 - **The churn model's strength rests on features of uncertain timing.** Without Balance, NumOfProducts and

@@ -37,11 +37,14 @@ def test_tables_are_built_from_committed_results(tmp_path, monkeypatch):
         assert "| 5 | DistilBERT" not in results  # nothing invented for a run that has not happened
         assert "has not been done yet" in results
     assert "Message routing" in keyfig and "Campaign value" in keyfig
+    assert "simulation" in report.build_all()[3]  # churn ROI labelled as a simulation in the key finding
     assert "Gender (not a model input)" in card
 
     # --check passes on freshly written docs and fails on stale ones
-    for name, tag in (("README.md", "RESULTS"), ("CLIENT_REPORT.md", "KEYFIGURES"), ("MODEL_CARD.md", "CARDMETRICS")):
-        (tmp_path / name).write_text(f"x\n<!-- {tag}:START -->\nstale\n<!-- {tag}:END -->\n", encoding="utf-8")
+    for name, tags in (("README.md", ("KEYFINDING", "RESULTS")), ("CLIENT_REPORT.md", ("KEYFIGURES",)),
+                       ("MODEL_CARD.md", ("CARDMETRICS",))):
+        blocks = "".join(f"x\n<!-- {t}:START -->\nstale\n<!-- {t}:END -->\n" for t in tags)
+        (tmp_path / name).write_text(blocks, encoding="utf-8")
     (tmp_path / "figures").mkdir()
     monkeypatch.setattr(report, "ROOT", tmp_path)
     monkeypatch.setattr(report, "FIGURES", tmp_path / "figures")

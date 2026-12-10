@@ -19,7 +19,7 @@ customers are from public datasets, not from your bank, and the money figures us
 - **Message routing:** on 3,080 test messages from a public banking dataset, the system sorted between **90 % and 92 %** of messages on its own (95 % range), and **95-96 %** of those went to the right request type. The rest, the ones it was unsure about, go to a person.
 - **Agent time:** with our example costs, triage would take about **0.4 minutes per message** instead of 2 (range 0.4-0.5).
 - **Customers at risk of leaving:** calling the 10 % of customers the model ranks highest reaches **42 %** of the people who actually left (10 % if you pick at random).
-- **Campaign value (example numbers):** with a EUR 20,000 budget on 2,000 test customers, the model's call list comes out at about **EUR 30,741** of customer value kept after costs (range EUR 25,275 to EUR 35,990), and EUR 33,641 to EUR 44,858 more than calling the same number of customers at random. This assumes a call keeps 20 % of would-be leavers; below about **3 %** it stops paying off.
+- **Campaign value (simulation with example numbers):** with a EUR 20,000 budget on 2,000 test customers, the model's call list comes out at about **EUR 30,741** of customer value kept after costs (range EUR 25,275 to EUR 35,990), and EUR 33,641 to EUR 44,858 more than calling the same number of customers at random. This assumes a call keeps 20 % of would-be leavers; below about **3 %** it stops paying off.
 <!-- KEYFIGURES:END -->
 
 ## What we recommend

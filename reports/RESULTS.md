@@ -36,6 +36,18 @@ Deduplication: 256 test queries (8.3 %) are near-copies of a training query (cha
 
 **Negation check** (`docs/ERROR_ANALYSIS.md`, hypothesis C): on the 673 test queries with a negation or limiting word, the shipped router is right 89.5 % [87.1, 91.5] of the time and DistilBERT 90.3 % [88.1, 92.6] (seed 0; 90.6 % ± 0.5 over seeds); McNemar p 0.504. On the other 2,407 queries: 92.0 % [90.9, 93.1] vs 92.3 % [91.2, 93.4].
 
+**Messy messages** (52 self-written, labelled before scoring; `docs/MESSY_SET.md`). Small set, so the intervals are wide:
+
+| Messages | n | Handed off [CI] | Right when routed automatically [CI] |
+|---|---|---|---|
+| Typos | 12 | 17 % [0, 42] | 8/10 = 80 % [55, 100] |
+| Two requests in one message | 12 | 17 % [0, 42] | 9/10 = 90 % [67, 100] |
+| Out of scope (right answer: hand off) | 10 | 80 % [50, 100] | 0/2 |
+| Singlish phrasing | 6 | 33 % [0, 67] | 4/4 |
+| Indian-English phrasing | 6 | 33 % [0, 67] | 4/4 |
+| Taiwan-English phrasing | 6 | 17 % [0, 50] | 5/5 |
+| **All** | 52 | 33 % [21, 46] | 30/35 = 86 % [73, 97] |
+
 ### 2. Churn prediction (10,000 customers, 20.4 % churn; 8,000 for 5-fold CV, 2,000 hold-out scored once)
 
 | Rung | Model | CV PR-AUC | Hold-out PR-AUC [95 % CI] | Hold-out ROC-AUC [CI] | Recall at 10 % false alarms [CI] | Brier [CI] | vs rung below: Δ PR-AUC [CI], p |

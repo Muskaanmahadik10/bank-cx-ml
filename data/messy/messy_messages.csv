@@ -1,0 +1,53 @@
+id,category,text,acceptable_intents
+1,typo,my card havent arived yet its been 2 weeks,card_arrival|card_delivery_estimate
+2,typo,how do i chnage my pin numbr,change_pin
+3,typo,top up failled again wat is wrong,top_up_failed
+4,typo,i got chargd twise for same coffee,transaction_charged_twice
+5,typo,cant aktivate the new card in app,activate_my_card
+6,typo,exchnage rate on my card paymnt looks wrong,card_payment_wrong_exchange_rate
+7,typo,ATM ate my crad!!!,card_swallowed
+8,typo,pls cancle the transfr i just made,cancel_transfer
+9,typo,"lost my fone, someone can use my acount?",lost_or_stolen_phone
+10,typo,refnd from shop still not showin,Refund_not_showing_up
+11,typo,why u need to verfy my identiti,why_verify_identity
+12,typo,contactles not workin at the shop,contactless_not_working
+13,multi_intent,"My card was stolen yesterday, also how long until a new one arrives?",lost_or_stolen_card|card_delivery_estimate|card_arrival
+14,multi_intent,"Close my account, and why was I charged a fee on my last transfer?",terminate_account|transfer_fee_charged
+15,multi_intent,Top up didn't go through and now I see a pending charge from the shop,top_up_failed|pending_card_payment
+16,multi_intent,"Change my address please, and I also forgot my passcode",edit_personal_details|passcode_forgotten
+17,multi_intent,"There's a payment I don't recognise and I think my card is compromised, can you freeze it?",card_payment_not_recognised|compromised_card
+18,multi_intent,How much does it cost to withdraw cash abroad and what rate do you use?,cash_withdrawal_charge|wrong_exchange_rate_for_cash_withdrawal|exchange_rate
+19,multi_intent,My transfer to my mum hasn't arrived and the money already left my balance,transfer_not_received_by_recipient|balance_not_updated_after_bank_transfer|pending_transfer
+20,multi_intent,I need a virtual card and a physical one for my daughter,getting_virtual_card|getting_spare_card|order_physical_card
+21,multi_intent,"Can I use Apple Pay, and is my card Visa or Mastercard?",apple_pay_or_google_pay|visa_or_mastercard
+22,multi_intent,The ATM gave me less cash than I asked for and still charged a fee,wrong_amount_of_cash_received|cash_withdrawal_charge
+23,multi_intent,Verifying my identity keeps failing and my top up is stuck pending,unable_to_verify_identity|pending_top_up
+24,multi_intent,"I deposited a cheque, still not in my balance, also what's the top-up limit?",balance_not_updated_after_cheque_or_cash_deposit|top_up_limits
+25,out_of_scope,What is your mortgage interest rate for first-time buyers?,
+26,out_of_scope,Can I open a joint savings account with my husband?,
+27,out_of_scope,Your app keeps crashing on my Android phone after the update,
+28,out_of_scope,I want to make a complaint about the rude staff at your branch,
+29,out_of_scope,Do you offer student loans?,
+30,out_of_scope,What time does customer service close on Sundays?,
+31,out_of_scope,Is it a good time to buy bitcoin?,
+32,out_of_scope,Can you increase my credit limit?,
+33,out_of_scope,How do I file taxes on my interest income?,
+34,out_of_scope,hello??,
+35,singlish,"Eh my card cannot tap one leh, contactless spoil already",contactless_not_working|card_not_working
+36,singlish,Wah the ATM never give me money but my account kena deducted,wrong_amount_of_cash_received|pending_cash_withdrawal|declined_cash_withdrawal
+37,singlish,My transfer until now still haven't reach my friend leh,transfer_not_received_by_recipient
+38,singlish,Can top up using cash or not ah?,top_up_by_cash_or_cheque
+39,singlish,Why got extra charge on my statement one?,extra_charge_on_statement
+40,singlish,"Card expire next month liao, how to get new one?",card_about_to_expire
+41,indian_english,"Kindly do the needful and block my card, it is misplaced",lost_or_stolen_card|compromised_card
+42,indian_english,"Amount got debited twice for same transaction, please revert",transaction_charged_twice
+43,indian_english,"I am not able to do the KYC verification, it is showing error",unable_to_verify_identity|verify_my_identity
+44,indian_english,What is the charges for sending money through bank transfer?,transfer_fee_charged
+45,indian_english,My salary is credited but balance is not updated,balance_not_updated_after_bank_transfer
+46,indian_english,Please revert back regarding my refund status,Refund_not_showing_up|request_refund
+47,taiwan_english,"I want to change my money to Japan yen in app, how?",exchange_via_app
+48,taiwan_english,"My card is broken, cannot use it to pay anymore",card_not_working
+49,taiwan_english,Why my transfer is fail?,failed_transfer|declined_transfer
+50,taiwan_english,"I forget my password for the app, how to do?",passcode_forgotten
+51,taiwan_english,Can I use this card in Japan? Is it support?,card_acceptance|country_support
+52,taiwan_english,"The shop say my card is decline, why?",declined_card_payment

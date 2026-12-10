@@ -1,0 +1,81 @@
+{
+  "model": "tfidf_logreg",
+  "threshold": 0.52,
+  "examples": [
+    {
+      "case": "confident and correct",
+      "query": "Your exchange rate is totally wrong for my card payment",
+      "true_intent": "card_payment_wrong_exchange_rate",
+      "true_queue": "payments_and_disputes",
+      "predicted_intent": "card_payment_wrong_exchange_rate",
+      "confidence": 0.9824,
+      "handoff_to_human": false,
+      "route_to": "payments_and_disputes",
+      "top_intents": [
+        {
+          "intent": "card_payment_wrong_exchange_rate",
+          "confidence": 0.9824
+        },
+        {
+          "intent": "exchange_rate",
+          "confidence": 0.011
+        },
+        {
+          "intent": "wrong_exchange_rate_for_cash_withdrawal",
+          "confidence": 0.0026
+        }
+      ],
+      "why": "Distinctive wording ('exchange rate', 'card payment') that many training queries share."
+    },
+    {
+      "case": "unsure, so handed to a person",
+      "query": "I was retrieving money and my card wouldn't remove.",
+      "true_intent": "card_swallowed",
+      "true_queue": "cards",
+      "predicted_intent": "declined_cash_withdrawal",
+      "confidence": 0.19,
+      "handoff_to_human": true,
+      "route_to": "human_triage",
+      "top_intents": [
+        {
+          "intent": "declined_cash_withdrawal",
+          "confidence": 0.19
+        },
+        {
+          "intent": "card_not_working",
+          "confidence": 0.1115
+        },
+        {
+          "intent": "declined_card_payment",
+          "confidence": 0.0733
+        }
+      ],
+      "why": "Unusual phrasing for a swallowed card. The top guess would have been wrong, so the hand-off saved a misroute."
+    },
+    {
+      "case": "confident but wrong",
+      "query": "can I have a non virtual card?",
+      "true_intent": "order_physical_card",
+      "true_queue": "cards",
+      "predicted_intent": "getting_virtual_card",
+      "confidence": 0.9861,
+      "handoff_to_human": false,
+      "route_to": "cards",
+      "top_intents": [
+        {
+          "intent": "getting_virtual_card",
+          "confidence": 0.9861
+        },
+        {
+          "intent": "virtual_card_not_working",
+          "confidence": 0.0068
+        },
+        {
+          "intent": "disposable_card_limits",
+          "confidence": 0.003
+        }
+      ],
+      "why": "Negation: the n-gram features see 'virtual card' and barely weigh 'non' (docs/ERROR_ANALYSIS.md, #6)."
+    }
+  ]
+}

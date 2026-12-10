@@ -1,0 +1,763 @@
+{
+  "model": "tfidf_logreg",
+  "threshold": 0.52,
+  "overall": {
+    "n": 52,
+    "handed_off": 17,
+    "auto_routed": 35,
+    "auto_correct": 30,
+    "handoff_rate": {
+      "value": 0.3269230769230769,
+      "ci_low": 0.21153846153846154,
+      "ci_high": 0.46153846153846156,
+      "n_boot": 1000
+    },
+    "automated_accuracy": {
+      "value": 0.8571428571428571,
+      "ci_low": 0.7332926829268293,
+      "ci_high": 0.9655980603448275,
+      "n_boot": 1000
+    }
+  },
+  "by_category": {
+    "typo": {
+      "n": 12,
+      "handed_off": 2,
+      "auto_routed": 10,
+      "auto_correct": 8,
+      "handoff_rate": {
+        "value": 0.16666666666666666,
+        "ci_low": 0.0,
+        "ci_high": 0.4166666666666667,
+        "n_boot": 1000
+      },
+      "automated_accuracy": {
+        "value": 0.8,
+        "ci_low": 0.5454545454545454,
+        "ci_high": 1.0,
+        "n_boot": 1000
+      }
+    },
+    "multi_intent": {
+      "n": 12,
+      "handed_off": 2,
+      "auto_routed": 10,
+      "auto_correct": 9,
+      "handoff_rate": {
+        "value": 0.16666666666666666,
+        "ci_low": 0.0,
+        "ci_high": 0.4166666666666667,
+        "n_boot": 1000
+      },
+      "automated_accuracy": {
+        "value": 0.9,
+        "ci_low": 0.6666666666666666,
+        "ci_high": 1.0,
+        "n_boot": 1000
+      }
+    },
+    "out_of_scope": {
+      "n": 10,
+      "handed_off": 8,
+      "auto_routed": 2,
+      "auto_correct": 0,
+      "handoff_rate": {
+        "value": 0.8,
+        "ci_low": 0.5,
+        "ci_high": 1.0,
+        "n_boot": 1000
+      },
+      "automated_accuracy": {
+        "value": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "n_boot": 1000
+      }
+    },
+    "singlish": {
+      "n": 6,
+      "handed_off": 2,
+      "auto_routed": 4,
+      "auto_correct": 4,
+      "handoff_rate": {
+        "value": 0.3333333333333333,
+        "ci_low": 0.0,
+        "ci_high": 0.6666666666666666,
+        "n_boot": 1000
+      },
+      "automated_accuracy": {
+        "value": 1.0,
+        "ci_low": 1.0,
+        "ci_high": 1.0,
+        "n_boot": 1000
+      }
+    },
+    "indian_english": {
+      "n": 6,
+      "handed_off": 2,
+      "auto_routed": 4,
+      "auto_correct": 4,
+      "handoff_rate": {
+        "value": 0.3333333333333333,
+        "ci_low": 0.0,
+        "ci_high": 0.6666666666666666,
+        "n_boot": 1000
+      },
+      "automated_accuracy": {
+        "value": 1.0,
+        "ci_low": 1.0,
+        "ci_high": 1.0,
+        "n_boot": 1000
+      }
+    },
+    "taiwan_english": {
+      "n": 6,
+      "handed_off": 1,
+      "auto_routed": 5,
+      "auto_correct": 5,
+      "handoff_rate": {
+        "value": 0.16666666666666666,
+        "ci_low": 0.0,
+        "ci_high": 0.5,
+        "n_boot": 1000
+      },
+      "automated_accuracy": {
+        "value": 1.0,
+        "ci_low": 1.0,
+        "ci_high": 1.0,
+        "n_boot": 1000
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": 1,
+      "category": "typo",
+      "text": "my card havent arived yet its been 2 weeks",
+      "acceptable": [
+        "card_arrival",
+        "card_delivery_estimate"
+      ],
+      "predicted": "card_arrival",
+      "confidence": 0.9471,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 2,
+      "category": "typo",
+      "text": "how do i chnage my pin numbr",
+      "acceptable": [
+        "change_pin"
+      ],
+      "predicted": "get_physical_card",
+      "confidence": 0.7572,
+      "handed_off": false,
+      "correct_if_auto": false
+    },
+    {
+      "id": 3,
+      "category": "typo",
+      "text": "top up failled again wat is wrong",
+      "acceptable": [
+        "top_up_failed"
+      ],
+      "predicted": "pending_top_up",
+      "confidence": 0.459,
+      "handed_off": true,
+      "correct_if_auto": false
+    },
+    {
+      "id": 4,
+      "category": "typo",
+      "text": "i got chargd twise for same coffee",
+      "acceptable": [
+        "transaction_charged_twice"
+      ],
+      "predicted": "transaction_charged_twice",
+      "confidence": 0.9109,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 5,
+      "category": "typo",
+      "text": "cant aktivate the new card in app",
+      "acceptable": [
+        "activate_my_card"
+      ],
+      "predicted": "card_linking",
+      "confidence": 0.8633,
+      "handed_off": false,
+      "correct_if_auto": false
+    },
+    {
+      "id": 6,
+      "category": "typo",
+      "text": "exchnage rate on my card paymnt looks wrong",
+      "acceptable": [
+        "card_payment_wrong_exchange_rate"
+      ],
+      "predicted": "card_payment_wrong_exchange_rate",
+      "confidence": 0.9771,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 7,
+      "category": "typo",
+      "text": "ATM ate my crad!!!",
+      "acceptable": [
+        "card_swallowed"
+      ],
+      "predicted": "card_swallowed",
+      "confidence": 0.7468,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 8,
+      "category": "typo",
+      "text": "pls cancle the transfr i just made",
+      "acceptable": [
+        "cancel_transfer"
+      ],
+      "predicted": "cancel_transfer",
+      "confidence": 0.6672,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 9,
+      "category": "typo",
+      "text": "lost my fone, someone can use my acount?",
+      "acceptable": [
+        "lost_or_stolen_phone"
+      ],
+      "predicted": "lost_or_stolen_phone",
+      "confidence": 0.7251,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 10,
+      "category": "typo",
+      "text": "refnd from shop still not showin",
+      "acceptable": [
+        "Refund_not_showing_up"
+      ],
+      "predicted": "pending_cash_withdrawal",
+      "confidence": 0.2514,
+      "handed_off": true,
+      "correct_if_auto": false
+    },
+    {
+      "id": 11,
+      "category": "typo",
+      "text": "why u need to verfy my identiti",
+      "acceptable": [
+        "why_verify_identity"
+      ],
+      "predicted": "why_verify_identity",
+      "confidence": 0.9799,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 12,
+      "category": "typo",
+      "text": "contactles not workin at the shop",
+      "acceptable": [
+        "contactless_not_working"
+      ],
+      "predicted": "contactless_not_working",
+      "confidence": 0.9651,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 13,
+      "category": "multi_intent",
+      "text": "My card was stolen yesterday, also how long until a new one arrives?",
+      "acceptable": [
+        "card_arrival",
+        "card_delivery_estimate",
+        "lost_or_stolen_card"
+      ],
+      "predicted": "lost_or_stolen_card",
+      "confidence": 0.3933,
+      "handed_off": true,
+      "correct_if_auto": true
+    },
+    {
+      "id": 14,
+      "category": "multi_intent",
+      "text": "Close my account, and why was I charged a fee on my last transfer?",
+      "acceptable": [
+        "terminate_account",
+        "transfer_fee_charged"
+      ],
+      "predicted": "transfer_fee_charged",
+      "confidence": 0.9608,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 15,
+      "category": "multi_intent",
+      "text": "Top up didn't go through and now I see a pending charge from the shop",
+      "acceptable": [
+        "pending_card_payment",
+        "top_up_failed"
+      ],
+      "predicted": "pending_top_up",
+      "confidence": 0.6415,
+      "handed_off": false,
+      "correct_if_auto": false
+    },
+    {
+      "id": 16,
+      "category": "multi_intent",
+      "text": "Change my address please, and I also forgot my passcode",
+      "acceptable": [
+        "edit_personal_details",
+        "passcode_forgotten"
+      ],
+      "predicted": "passcode_forgotten",
+      "confidence": 0.8404,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 17,
+      "category": "multi_intent",
+      "text": "There's a payment I don't recognise and I think my card is compromised, can you freeze it?",
+      "acceptable": [
+        "card_payment_not_recognised",
+        "compromised_card"
+      ],
+      "predicted": "card_payment_not_recognised",
+      "confidence": 0.7608,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 18,
+      "category": "multi_intent",
+      "text": "How much does it cost to withdraw cash abroad and what rate do you use?",
+      "acceptable": [
+        "cash_withdrawal_charge",
+        "exchange_rate",
+        "wrong_exchange_rate_for_cash_withdrawal"
+      ],
+      "predicted": "wrong_exchange_rate_for_cash_withdrawal",
+      "confidence": 0.7918,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 19,
+      "category": "multi_intent",
+      "text": "My transfer to my mum hasn't arrived and the money already left my balance",
+      "acceptable": [
+        "balance_not_updated_after_bank_transfer",
+        "pending_transfer",
+        "transfer_not_received_by_recipient"
+      ],
+      "predicted": "balance_not_updated_after_bank_transfer",
+      "confidence": 0.5994,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 20,
+      "category": "multi_intent",
+      "text": "I need a virtual card and a physical one for my daughter",
+      "acceptable": [
+        "getting_spare_card",
+        "getting_virtual_card",
+        "order_physical_card"
+      ],
+      "predicted": "getting_virtual_card",
+      "confidence": 0.7961,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 21,
+      "category": "multi_intent",
+      "text": "Can I use Apple Pay, and is my card Visa or Mastercard?",
+      "acceptable": [
+        "apple_pay_or_google_pay",
+        "visa_or_mastercard"
+      ],
+      "predicted": "visa_or_mastercard",
+      "confidence": 0.979,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 22,
+      "category": "multi_intent",
+      "text": "The ATM gave me less cash than I asked for and still charged a fee",
+      "acceptable": [
+        "cash_withdrawal_charge",
+        "wrong_amount_of_cash_received"
+      ],
+      "predicted": "wrong_amount_of_cash_received",
+      "confidence": 0.9673,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 23,
+      "category": "multi_intent",
+      "text": "Verifying my identity keeps failing and my top up is stuck pending",
+      "acceptable": [
+        "pending_top_up",
+        "unable_to_verify_identity"
+      ],
+      "predicted": "why_verify_identity",
+      "confidence": 0.4743,
+      "handed_off": true,
+      "correct_if_auto": false
+    },
+    {
+      "id": 24,
+      "category": "multi_intent",
+      "text": "I deposited a cheque, still not in my balance, also what's the top-up limit?",
+      "acceptable": [
+        "balance_not_updated_after_cheque_or_cash_deposit",
+        "top_up_limits"
+      ],
+      "predicted": "balance_not_updated_after_cheque_or_cash_deposit",
+      "confidence": 0.9865,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 25,
+      "category": "out_of_scope",
+      "text": "What is your mortgage interest rate for first-time buyers?",
+      "acceptable": [],
+      "predicted": "exchange_rate",
+      "confidence": 0.3035,
+      "handed_off": true,
+      "correct_if_auto": false
+    },
+    {
+      "id": 26,
+      "category": "out_of_scope",
+      "text": "Can I open a joint savings account with my husband?",
+      "acceptable": [],
+      "predicted": "receiving_money",
+      "confidence": 0.2511,
+      "handed_off": true,
+      "correct_if_auto": false
+    },
+    {
+      "id": 27,
+      "category": "out_of_scope",
+      "text": "Your app keeps crashing on my Android phone after the update",
+      "acceptable": [],
+      "predicted": "lost_or_stolen_phone",
+      "confidence": 0.7076,
+      "handed_off": false,
+      "correct_if_auto": false
+    },
+    {
+      "id": 28,
+      "category": "out_of_scope",
+      "text": "I want to make a complaint about the rude staff at your branch",
+      "acceptable": [],
+      "predicted": "terminate_account",
+      "confidence": 0.07,
+      "handed_off": true,
+      "correct_if_auto": false
+    },
+    {
+      "id": 29,
+      "category": "out_of_scope",
+      "text": "Do you offer student loans?",
+      "acceptable": [],
+      "predicted": "visa_or_mastercard",
+      "confidence": 0.1773,
+      "handed_off": true,
+      "correct_if_auto": false
+    },
+    {
+      "id": 30,
+      "category": "out_of_scope",
+      "text": "What time does customer service close on Sundays?",
+      "acceptable": [],
+      "predicted": "terminate_account",
+      "confidence": 0.3781,
+      "handed_off": true,
+      "correct_if_auto": false
+    },
+    {
+      "id": 31,
+      "category": "out_of_scope",
+      "text": "Is it a good time to buy bitcoin?",
+      "acceptable": [],
+      "predicted": "card_delivery_estimate",
+      "confidence": 0.0867,
+      "handed_off": true,
+      "correct_if_auto": false
+    },
+    {
+      "id": 32,
+      "category": "out_of_scope",
+      "text": "Can you increase my credit limit?",
+      "acceptable": [],
+      "predicted": "top_up_limits",
+      "confidence": 0.5647,
+      "handed_off": false,
+      "correct_if_auto": false
+    },
+    {
+      "id": 33,
+      "category": "out_of_scope",
+      "text": "How do I file taxes on my interest income?",
+      "acceptable": [],
+      "predicted": "edit_personal_details",
+      "confidence": 0.1077,
+      "handed_off": true,
+      "correct_if_auto": false
+    },
+    {
+      "id": 34,
+      "category": "out_of_scope",
+      "text": "hello??",
+      "acceptable": [],
+      "predicted": "top_up_reverted",
+      "confidence": 0.0792,
+      "handed_off": true,
+      "correct_if_auto": false
+    },
+    {
+      "id": 35,
+      "category": "singlish",
+      "text": "Eh my card cannot tap one leh, contactless spoil already",
+      "acceptable": [
+        "card_not_working",
+        "contactless_not_working"
+      ],
+      "predicted": "contactless_not_working",
+      "confidence": 0.9759,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 36,
+      "category": "singlish",
+      "text": "Wah the ATM never give me money but my account kena deducted",
+      "acceptable": [
+        "declined_cash_withdrawal",
+        "pending_cash_withdrawal",
+        "wrong_amount_of_cash_received"
+      ],
+      "predicted": "declined_cash_withdrawal",
+      "confidence": 0.4252,
+      "handed_off": true,
+      "correct_if_auto": true
+    },
+    {
+      "id": 37,
+      "category": "singlish",
+      "text": "My transfer until now still haven't reach my friend leh",
+      "acceptable": [
+        "transfer_not_received_by_recipient"
+      ],
+      "predicted": "transfer_not_received_by_recipient",
+      "confidence": 0.4087,
+      "handed_off": true,
+      "correct_if_auto": true
+    },
+    {
+      "id": 38,
+      "category": "singlish",
+      "text": "Can top up using cash or not ah?",
+      "acceptable": [
+        "top_up_by_cash_or_cheque"
+      ],
+      "predicted": "top_up_by_cash_or_cheque",
+      "confidence": 0.9424,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 39,
+      "category": "singlish",
+      "text": "Why got extra charge on my statement one?",
+      "acceptable": [
+        "extra_charge_on_statement"
+      ],
+      "predicted": "extra_charge_on_statement",
+      "confidence": 0.9827,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 40,
+      "category": "singlish",
+      "text": "Card expire next month liao, how to get new one?",
+      "acceptable": [
+        "card_about_to_expire"
+      ],
+      "predicted": "card_about_to_expire",
+      "confidence": 0.9922,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 41,
+      "category": "indian_english",
+      "text": "Kindly do the needful and block my card, it is misplaced",
+      "acceptable": [
+        "compromised_card",
+        "lost_or_stolen_card"
+      ],
+      "predicted": "pin_blocked",
+      "confidence": 0.3267,
+      "handed_off": true,
+      "correct_if_auto": false
+    },
+    {
+      "id": 42,
+      "category": "indian_english",
+      "text": "Amount got debited twice for same transaction, please revert",
+      "acceptable": [
+        "transaction_charged_twice"
+      ],
+      "predicted": "transaction_charged_twice",
+      "confidence": 0.9861,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 43,
+      "category": "indian_english",
+      "text": "I am not able to do the KYC verification, it is showing error",
+      "acceptable": [
+        "unable_to_verify_identity",
+        "verify_my_identity"
+      ],
+      "predicted": "unable_to_verify_identity",
+      "confidence": 0.7047,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 44,
+      "category": "indian_english",
+      "text": "What is the charges for sending money through bank transfer?",
+      "acceptable": [
+        "transfer_fee_charged"
+      ],
+      "predicted": "top_up_by_bank_transfer_charge",
+      "confidence": 0.5053,
+      "handed_off": true,
+      "correct_if_auto": false
+    },
+    {
+      "id": 45,
+      "category": "indian_english",
+      "text": "My salary is credited but balance is not updated",
+      "acceptable": [
+        "balance_not_updated_after_bank_transfer"
+      ],
+      "predicted": "balance_not_updated_after_bank_transfer",
+      "confidence": 0.6413,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 46,
+      "category": "indian_english",
+      "text": "Please revert back regarding my refund status",
+      "acceptable": [
+        "Refund_not_showing_up",
+        "request_refund"
+      ],
+      "predicted": "Refund_not_showing_up",
+      "confidence": 0.9217,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 47,
+      "category": "taiwan_english",
+      "text": "I want to change my money to Japan yen in app, how?",
+      "acceptable": [
+        "exchange_via_app"
+      ],
+      "predicted": "change_pin",
+      "confidence": 0.3843,
+      "handed_off": true,
+      "correct_if_auto": false
+    },
+    {
+      "id": 48,
+      "category": "taiwan_english",
+      "text": "My card is broken, cannot use it to pay anymore",
+      "acceptable": [
+        "card_not_working"
+      ],
+      "predicted": "card_not_working",
+      "confidence": 0.9803,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 49,
+      "category": "taiwan_english",
+      "text": "Why my transfer is fail?",
+      "acceptable": [
+        "declined_transfer",
+        "failed_transfer"
+      ],
+      "predicted": "failed_transfer",
+      "confidence": 0.9919,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 50,
+      "category": "taiwan_english",
+      "text": "I forget my password for the app, how to do?",
+      "acceptable": [
+        "passcode_forgotten"
+      ],
+      "predicted": "passcode_forgotten",
+      "confidence": 0.9682,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 51,
+      "category": "taiwan_english",
+      "text": "Can I use this card in Japan? Is it support?",
+      "acceptable": [
+        "card_acceptance",
+        "country_support"
+      ],
+      "predicted": "country_support",
+      "confidence": 0.8285,
+      "handed_off": false,
+      "correct_if_auto": true
+    },
+    {
+      "id": 52,
+      "category": "taiwan_english",
+      "text": "The shop say my card is decline, why?",
+      "acceptable": [
+        "declined_card_payment"
+      ],
+      "predicted": "declined_card_payment",
+      "confidence": 0.9924,
+      "handed_off": false,
+      "correct_if_auto": true
+    }
+  ]
+}
