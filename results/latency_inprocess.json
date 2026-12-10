@@ -7,18 +7,25 @@
   },
   "route_one_message": {
     "n": 490,
-    "p50_ms": 2.799800000502728,
-    "p95_ms": 5.226490004133666,
-    "p99_ms": 6.381228002865108,
-    "mean_ms": 2.991301836374653
+    "p50_ms": 1.862949997303076,
+    "p95_ms": 4.566389992396572,
+    "p99_ms": 6.290887001523517,
+    "mean_ms": 2.2939287750311768
   },
   "churn_one_customer_with_reasons": {
     "n": 490,
-    "p50_ms": 28.425299999071285,
-    "p95_ms": 49.82000500021966,
-    "p99_ms": 73.16984400385996,
-    "mean_ms": 31.640382652938346
+    "p50_ms": 18.100349996529985,
+    "p95_ms": 25.625094998395067,
+    "p99_ms": 29.92748600168855,
+    "mean_ms": 18.7148789799183
   },
-  "route_batch_messages_per_second": 4479.662555745862,
-  "note": "model-only, single thread of the calling process, first 10 calls excluded as warm-up"
+  "route_batch_messages_per_second": 6004.805045059609,
+  "note": "model-only, one request at a time in the calling process (torch may use several threads), first 10 calls excluded as warm-up",
+  "route_one_message_distilbert": {
+    "n": 190,
+    "p50_ms": 51.64430000149878,
+    "p95_ms": 69.43930499764971,
+    "p99_ms": 81.26027100021008,
+    "mean_ms": 52.662715789828276
+  }
 }

@@ -1,0 +1,78 @@
+{
+  "pattern": "\\b(?:non|not|no|never|partly|partially)\\b|n't|n`t",
+  "groups": {
+    "with negation word": {
+      "n": 673,
+      "shipped_accuracy": {
+        "value": 0.8945022288261516,
+        "ci_low": 0.8707280832095097,
+        "ci_high": 0.9153417533432392,
+        "n_boot": 1000
+      },
+      "distilbert_accuracy_seed0": {
+        "value": 0.9034175334323923,
+        "ci_low": 0.8811292719167905,
+        "ci_high": 0.9257057949479941,
+        "n_boot": 1000
+      },
+      "distilbert_accuracy_over_seeds": {
+        "mean": 0.9060921248142645,
+        "std": 0.004506909624993476
+      }
+    },
+    "without": {
+      "n": 2407,
+      "shipped_accuracy": {
+        "value": 0.9202326547569589,
+        "ci_low": 0.9090153718321562,
+        "ci_high": 0.9306294142085584,
+        "n_boot": 1000
+      },
+      "distilbert_accuracy_seed0": {
+        "value": 0.9227253842958039,
+        "ci_low": 0.9123390112172829,
+        "ci_high": 0.9335272122974657,
+        "n_boot": 1000
+      },
+      "distilbert_accuracy_over_seeds": {
+        "mean": 0.9192355629414208,
+        "std": 0.00360513388448965
+      }
+    }
+  },
+  "mcnemar_distilbert_seed0_vs_shipped_on_negation": {
+    "a_right_b_wrong": 31,
+    "a_wrong_b_right": 25,
+    "p_value": 0.5044037600228255
+  },
+  "examples": [
+    {
+      "query": "can I have a non virtual card?",
+      "true": "order_physical_card",
+      "shipped": "getting_virtual_card",
+      "distilbert_seeds_right": 0,
+      "seeds": 5
+    },
+    {
+      "query": "My non-physical card will not work",
+      "true": "virtual_card_not_working",
+      "shipped": "card_not_working",
+      "distilbert_seeds_right": 0,
+      "seeds": 5
+    },
+    {
+      "query": "My cash withdrawal was partly declined",
+      "true": "wrong_amount_of_cash_received",
+      "shipped": "declined_cash_withdrawal",
+      "distilbert_seeds_right": 0,
+      "seeds": 5
+    },
+    {
+      "query": "Is a non-electronic card available as well",
+      "true": "order_physical_card",
+      "shipped": "country_support",
+      "distilbert_seeds_right": 2,
+      "seeds": 5
+    }
+  ]
+}

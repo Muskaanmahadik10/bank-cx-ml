@@ -75,12 +75,34 @@ def measure_in_process(n: int = 500) -> dict:
     batch = 1000 / (time.perf_counter() - s)
     out: dict = {"hardware": hardware(), "route_one_message": _percentiles(route_ms[10:]),
            "churn_one_customer_with_reasons": _percentiles(churn_ms[10:]), "route_batch_messages_per_second": float(batch),
-           "note": "model-only, single thread of the calling process, first 10 calls excluded as warm-up"}
+           "note": "model-only, one request at a time in the calling process (torch may use several threads), first 10 calls excluded as warm-up"}
+    distil = _distilbert_latency(texts[:200])
+    if distil:
+        out["route_one_message_distilbert"] = distil
     METRICS.mkdir(parents=True, exist_ok=True)
     (METRICS / "latency_inprocess.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     print(f"  route p50 {out['route_one_message']['p50_ms']:.1f} ms, p95 {out['route_one_message']['p95_ms']:.1f} ms; "
           f"churn p95 {out['churn_one_customer_with_reasons']['p95_ms']:.1f} ms")
     return out
+
+
+def _distilbert_latency(texts: list[str]) -> dict | None:
+    """CPU latency of the fine-tuned DistilBERT router, if its weights (from the Colab run) and torch are present."""
+    from bankcx.routing.transformer import MODEL_DIR
+
+    if not (MODEL_DIR / "routing.json").exists():
+        return None
+    try:
+        from bankcx.routing.transformer import load_service as load_distilbert
+    except ImportError:
+        return None
+    svc = load_distilbert()
+    ms = []
+    for t in texts:
+        s = time.perf_counter()
+        svc.route([t])
+        ms.append(1000 * (time.perf_counter() - s))
+    return _percentiles(ms[10:])
 
 
 def summarise_locust(stats_csv: str, users: int, duration_s: int) -> dict:

@@ -35,12 +35,11 @@ CI (lint, types, tests, data contract, behavioural tests, smoke training, Docker
 | Rung | Model | CV macro-F1 (5 folds) | Test macro-F1 [95 % CI] | Test accuracy [95 % CI] | Macro-F1, deduplicated test (2,824) | vs rung below: Δ macro-F1 [CI], p (bootstrap / McNemar) |
 |---|---|---|---|---|---|---|
 | 1 | Majority class | 0.000 ± 0.000 | 0.000 [0.000, 0.000] | 0.013 [0.009, 0.017] | 0.000 [0.000, 0.000] | - |
-| 2 | Keyword rule (6 words per intent) | 0.413 ± 0.017 | 0.414 [0.397, 0.425] | 0.383 [0.367, 0.400] | 0.404 [0.387, 0.415] | +0.413 [+0.397, +0.424], p 0.002 / < 0.001 |
-| 3 | TF-IDF + LinearSVC (C=1, calibrated) | 0.900 ± 0.003 | 0.912 [0.901, 0.921] | 0.911 [0.902, 0.922] | 0.905 [0.894, 0.914] | +0.498 [+0.484, +0.514], p 0.002 / < 0.001 |
+| 2 | Keyword rule (6 words per intent) | 0.413 ± 0.016 | 0.413 [0.397, 0.425] | 0.383 [0.366, 0.400] | 0.404 [0.387, 0.415] | +0.413 [+0.397, +0.424], p 0.002 / < 0.001 |
+| 3 | TF-IDF + LinearSVC (C=1, calibrated) | 0.900 ± 0.003 | 0.912 [0.901, 0.921] | 0.911 [0.902, 0.922] | 0.905 [0.894, 0.914] | +0.498 [+0.485, +0.514], p 0.002 / < 0.001 |
 | 3 | TF-IDF + logistic regression (C=30) - shipped | 0.901 ± 0.003 | 0.915 [0.904, 0.924] | 0.915 [0.905, 0.925] | 0.908 [0.897, 0.917] | +0.003 [-0.003, +0.008], p 0.256 / 0.268 |
 | 4 | Gradient boosting | - | not run | - | - | not run: boosted trees on ~150k sparse n-gram features x 77 classes are slow and not a standard choice for short-text intent detection |
-
-DistilBERT (rung 5) is trained on a Colab GPU with 5 seeds (`notebooks/finetune_colab.ipynb`); that run has not been done yet, so the ladder stops at the linear models.
+| 5 | DistilBERT fine-tuned (5 seeds, seed 0 shown) | test over seeds 0.916 ± 0.003 | 0.919 [0.908, 0.928] | 0.919 [0.909, 0.928] | 0.913 [0.901, 0.922] | +0.004 [-0.006, +0.014], p 0.450 / 0.458 |
 
 Deduplication: 256 test queries (8.3 %) are near-copies of a training query (character n-gram cosine ≥ 0.97, see `docs/DATASET_CARD.md`); 25 are identical after normalisation.
 
@@ -64,6 +63,8 @@ Deduplication: 256 test queries (8.3 %) are near-copies of a training query (cha
 | Typo | Casing | Punctuation | Contraction / politeness rewrite | All | Minimum-functionality cases |
 |---|---|---|---|---|---|
 | 90.0 % [86.7, 93.3] | 100.0 % [100.0, 100.0] | 98.7 % [97.3, 99.7] | 99.3 % [98.3, 100.0] | 97.0 % [96.0, 98.0] | 28/30 |
+
+**Negation check** (`docs/ERROR_ANALYSIS.md`, hypothesis C): on the 673 test queries with a negation or limiting word, the shipped router is right 89.5 % [87.1, 91.5] of the time and DistilBERT 90.3 % [88.1, 92.6] (seed 0; 90.6 % ± 0.5 over seeds); McNemar p 0.504. On the other 2,407 queries: 92.0 % [90.9, 93.1] vs 92.3 % [91.2, 93.4].
 
 ### 2. Churn prediction (10,000 customers, 20.4 % churn; 8,000 for 5-fold CV, 2,000 hold-out scored once)
 
@@ -108,18 +109,18 @@ Uncertainty (1,000 bootstrap resamples of the hold-out customers, plan re-made e
 
 - **Leakage audit:** identifiers carry no signal (single-feature ROC-AUC RowNumber 0.507, CustomerId 0.508, out-of-fold surname encoding 0.478). Balance, NumOfProducts and IsActiveMember have no timestamp and may be recorded after a customer decided to leave (all 60 customers with 4 products left). Without them PR-AUC is 0.475 [0.432, 0.523]: most of the model's strength depends on features whose timing cannot be checked in this dataset.
 - **Drift stand-in** (no dates in the data): trained on France + Spain only, ROC-AUC 0.854 [0.827, 0.879] on France + Spain vs 0.784 [0.739, 0.825] on Germany, where it predicts 20.4 % churn against 30.0 % actual. Balance PSI 1.90 (> 0.2) would trigger the retraining rule in the model card.
-- **Latency** on 11th Gen Intel(R) Core(TM) i3-1115G4 @ 3.00GHz (4 logical CPUs), model only: routing one message p50 2.8 ms / p95 5.2 ms; churn score + reasons for one customer p50 28.4 ms / p95 49.8 ms.
+- **Latency** on 11th Gen Intel(R) Core(TM) i3-1115G4 @ 3.00GHz (4 logical CPUs), model only: routing one message p50 1.9 ms / p95 4.6 ms; churn score + reasons for one customer p50 18.1 ms / p95 25.6 ms. DistilBERT router on the same CPU: p50 52 ms / p95 69 ms.
 - **HTTP under load** (Locust, 10 users for 60 s, uvicorn, 1 worker, same machine as the load generator): /churn-score (1 customer): p50 270 ms, p95 1300 ms, 9 req/s, 0 failures; /route (1 message): p50 37 ms, p95 230 ms, 24 req/s, 0 failures. Most of the HTTP time under load is queueing: one worker, and the load generator shares the same 2-core CPU. Model-only times are in the line above.
 
 ### 5. Ship criteria (fixed in `docs/PROBLEM.md` before the final runs)
 
 | Criterion | Measured | Status |
 |---|---|---|
-| R1 beats keyword rule and the other linear model outside the CI, else ship the simpler | tfidf_linear_svc minus keyword rule +0.498 [+0.484, +0.514]; shipped minus tfidf_linear_svc +0.003 [-0.003, +0.008] (tie -> simpler model shipped) | met |
+| R1 beats keyword rule and the other linear model outside the CI, else ship the simpler | tfidf_linear_svc minus keyword rule +0.498 [+0.485, +0.514]; shipped minus tfidf_linear_svc +0.003 [-0.003, +0.008] (tie -> simpler model shipped) | met |
 | R2 expected minutes per message below all-manual (CI upper end) | 0.42 [0.37, 0.46] vs 2.0 | met |
 | R3 accuracy of automatic routes, CI lower end >= 90 % | 95.6 % [94.9, 96.4] | met |
 | R4 invariance >= 85 % and minimum functionality >= 90 % | invariance 97.0 % [96.0, 98.0]; MFT 28/30 | met |
-| R5 transformer adopted only if better outside the CI | Colab run not done yet | not evaluated |
+| R5 transformer adopted only if better outside the CI and p95 CPU latency < 100 ms | DistilBERT minus shipped +0.004 [-0.006, +0.014], p 0.450 (McNemar 0.458); CPU p95 69 ms vs 5 ms | **not adopted** (rule applied: not better outside the CI) |
 | C1 beats majority and rule outside the CI; boosting over LR only if better outside the CI | vs rule +0.270 [+0.232, +0.306] (LR); LightGBM minus LR: out-of-fold +0.032 [+0.023, +0.040], hold-out +0.032 [+0.014, +0.051] | met |
 | C2 calibration: hold-out ECE <= 0.03 | 0.012 [0.012, 0.030] | met |
 | C3 campaign net benefit CI above 0 and above random contact | EUR 30,741 [EUR 25,275, EUR 35,990]; minus random EUR 39,372 [EUR 33,641, EUR 44,858] | met |
@@ -194,13 +195,16 @@ docker compose up --build      # API on :8000, dashboard on :8501
 docker compose exec api python -m bankcx verify-models   # do the models trained in the image match results/?
 ```
 
-### DistilBERT (optional, GPU)
+### DistilBERT (GPU, Colab)
 
-The laptop used for this project has no NVIDIA GPU, so the transformer rung runs on a free Colab T4:
-open `notebooks/finetune_colab.ipynb`, run all cells (5 seeds) and copy the downloaded
-`results/routing_distilbert.json` and `reports/predictions/routing_distilbert_seed*_test.csv` into the repository.
-`python -m bankcx experiments-routing` and `report` then add the DistilBERT row, its paired tests against the
-linear model and the decision under ship criterion R5. Until then the README shows no DistilBERT number.
+The laptop used for this project has no NVIDIA GPU, so the transformer rung was trained on a free Colab T4 (about
+70 s per seed): `notebooks/finetune_colab.ipynb` runs 5 seeds and downloads `results/routing_distilbert.json` plus
+`reports/predictions/routing_distilbert_seed*_test.csv`. Those files are committed.
+`python -m bankcx experiments-routing`, `negation-check` and `report` turn them into the ladder row, the paired tests
+and the decision under ship criterion R5 (above: a tie, so not adopted).
+
+The fine-tuned weights (about 270 MB) are not in the repository or the Docker image. With them in
+`models/router_distilbert/`, `$env:BANKCX_ROUTER = "distilbert"` serves DistilBERT from the API instead of TF-IDF.
 `python -m bankcx train-transformer --smoke --out <folder>` checks the code path on a CPU in a few minutes.
 
 ## Method notes
@@ -249,8 +253,9 @@ linear model and the decision under ship criterion R5. Until then the README sho
   engagement would measure the save rate with a randomised control group before scaling the campaign.
 - The routing C was picked at the top of its grid (C = 30), but the grid values are within one CV standard
   deviation of each other.
-- The 7 service queues are my own grouping, not part of the dataset. The DistilBERT comparison is pending a
-  GPU run.
+- The 7 service queues are my own grouping, not part of the dataset.
+- DistilBERT was fine-tuned with one setting (4 epochs, lr 5e-5, max length 64). A larger model or a tuned
+  schedule might beat TF-IDF, but this one does not, outside the CI.
 - Not built: authentication, PII handling, multilingual support, a live monitoring service.
 
 ## What I would do with production data

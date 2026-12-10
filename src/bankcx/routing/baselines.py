@@ -57,7 +57,7 @@ class KeywordRule:
                 p_in = (in_c + 1) / (n_class[c] + 2)
                 p_out = (out_c + 1) / (n - n_class[c] + 2)
                 scores[w] = float(np.log(p_in / (1 - p_in)) - np.log(p_out / (1 - p_out)))
-            top = sorted(scores.items(), key=lambda kv: -kv[1])[: self.k]
+            top = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))[: self.k]  # ties by word: same lists in every process
             self.keywords_[c] = dict(top)
         return self
 
@@ -66,7 +66,7 @@ class KeywordRule:
         for t in texts:
             toks = tokens(t)
             best, best_key = self.majority_, (0, 0.0)
-            for c, kw in self.keywords_.items():
+            for c, kw in sorted(self.keywords_.items()):
                 hits = [kw[w] for w in toks if w in kw]
                 key = (len(hits), sum(hits))
                 if key > best_key:

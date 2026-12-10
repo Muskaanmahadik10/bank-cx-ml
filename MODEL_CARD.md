@@ -13,7 +13,7 @@ data is described in [docs/DATASET_CARD.md](docs/DATASET_CARD.md) and the ship c
 | Task | Classify a short English customer message into 1 of 77 Banking77 intents, then map it to 1 of 7 service queues |
 | Shipped model | TF-IDF (word 1-2-grams + character 2-5-grams) + multinomial logistic regression (C = 30 by 5-fold CV); `models/router_tfidf.joblib` with a `.meta.json` sidecar (version, git commit, data hashes, settings, metrics) |
 | Why this model | It beats the keyword rule by a wide margin. It ties with a calibrated LinearSVC (paired bootstrap and McNemar), and on a tie the plan says to ship the simpler model. Logistic regression gives probabilities directly |
-| Alternative | DistilBERT, 5 seeds on a Colab GPU (`notebooks/finetune_colab.ipynb`). Adopted only if it beats the linear model outside the CI. The run is pending |
+| Alternative tested | DistilBERT, 5 seeds on a Colab T4 (`notebooks/finetune_colab.ipynb`). It ties with the shipped model (paired bootstrap and McNemar) and is much slower on CPU (p95 69 ms vs 5 ms per message on the i3 laptop), so it is not adopted (ship criterion R5) |
 | Training data | Banking77 official training split (10,003 queries), CC BY 4.0 |
 | Evaluation data | Banking77 official test split (3,080 queries, 40 per intent), scored once. Also reported without the 256 test queries that nearly duplicate a training query |
 | Decision rule | Route automatically if top probability ≥ 0.52, otherwise send to human triage. 0.52 minimises expected agent minutes (misroute 6 min, hand-off 2 min, `configs/costs.toml`) on out-of-fold training predictions |

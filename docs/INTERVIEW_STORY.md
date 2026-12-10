@@ -19,7 +19,7 @@ and pass/fail ship criteria.
 | Choice | Why |
 |---|---|
 | TF-IDF (word + character n-grams) + logistic regression for routing | Strong, fast baseline for short text. Gives probabilities for a hand-off rule. 3 ms per message on a laptop CPU |
-| DistilBERT on a Colab GPU, 5 seeds (pending) | The fair "is a transformer worth it?" test. My laptop has no GPU, so it runs in a notebook and reports back as JSON |
+| DistilBERT on a Colab GPU, 5 seeds | The fair "is a transformer worth it?" test. My laptop has no GPU, so it ran in a notebook and reported back as JSON |
 | LightGBM vs logistic regression for churn | Tabular data. Boosting is the usual strong baseline, and LR is the interpretable one it has to beat |
 | TreeSHAP reason codes | Gives agents three reasons per customer, and checks the model behaves as expected |
 | Bootstrap CIs, paired bootstrap, McNemar | A 0.3-point gain on 3,080 queries can be noise. Paired tests say whether it is |
@@ -36,7 +36,7 @@ and pass/fail ship criteria.
    - Excluded gender as an input.
    - Flagged three features that may be recorded after the customer leaves.
 4. Built a baseline ladder for each model, where each rung has to beat the one below with a paired test:
-   - Routing: majority → keyword rule → TF-IDF + linear models.
+   - Routing: majority → keyword rule → TF-IDF + linear models → DistilBERT (5 seeds on a Colab T4).
    - Churn: majority → 3-flag rule → LR → LightGBM.
 5. Tuned only on training data (5-fold CV) and scored each test set once.
    - The hand-off threshold minimises expected agent minutes on out-of-fold predictions.
@@ -65,9 +65,12 @@ It is a portfolio project on public data, not client work. The bank and the mone
 ## 6. Results
 
 - **Routing:**
-  - Test macro-F1 0.915 [0.904, 0.924], against 0.414 for the keyword rule. On the deduplicated test set it is 0.908.
+  - Test macro-F1 0.915 [0.904, 0.924], against 0.413 for the keyword rule. On the deduplicated test set it is 0.908.
   - LinearSVC vs LR: +0.003 [-0.003, +0.008] in LR's favour (p 0.26, McNemar p 0.27), a tie. I shipped the
     simpler, natively probabilistic LR.
+- **DistilBERT (5 seeds):** test macro-F1 0.916 ± 0.003 across seeds. Against the shipped model it is +0.004
+  [-0.006, +0.014] (p 0.45, McNemar p 0.46), another tie, and it is slower on CPU (p95 69 ms vs 5 ms). Not adopted.
+  It also did not fix the negation errors the error analysis pointed to (McNemar p 0.50 on those queries).
 - **Hand-off at threshold 0.52:**
   - 91.2 % [90.1, 92.2] of messages are routed automatically, at 95.6 % [94.9, 96.4] accuracy.
   - Expected triage time is 0.42 [0.37, 0.46] min per message, against 2.0 for all-manual.
@@ -90,7 +93,8 @@ routes 91 % of messages at 96 % accuracy and cuts triage from 2 to about 0.4 min
 
 **McNemar / paired bootstrap.** Logistic regression scored 0.3 points higher than LinearSVC, but a paired bootstrap
 on the same test queries gave p = 0.26 and McNemar gave p = 0.27, so it was a tie. My pre-written rule says ship the
-simpler model on a tie, so the decision came from evidence, not from the bigger number.
+simpler model on a tie, so the decision came from evidence, not from the bigger number. The same rule kept a fine-tuned
+DistilBERT out: +0.4 points, p = 0.45, and 15 times slower at p95 on a laptop CPU.
 
 **ROI under a budget.** Each customer's expected net is churn probability × save rate × customer value, minus the
 contact and offer cost. Calling the best customers until the budget runs out beats random calls by about €39k on the

@@ -53,7 +53,7 @@ def mark(ok: bool | None) -> str:
 
 
 # ---------------------------------------------------------------------------------------------------- criteria
-def ship_criteria(rx: dict, ch: dict, cx: dict, lat: dict | None) -> list[tuple[str, str, str, bool | None]]:
+def ship_criteria(rx: dict, ch: dict, cx: dict, lat: dict | None) -> list[tuple[str, str, str, bool | str | None]]:
     costs = config.load("costs")
     shipped = rx["shipped"]
     other_linear = next(k for k in rx["order"] if k not in (shipped, "majority", "keyword_rule", "distilbert"))
@@ -83,10 +83,17 @@ def ship_criteria(rx: dict, ch: dict, cx: dict, lat: dict | None) -> list[tuple[
     ]
     if "distilbert" in rx["ladder"]:
         d = comp.get(f"distilbert_vs_{shipped}")
-        adopted = bool(d and d["macro_f1_diff"]["ci_low"] > 0)
-        rows.append(("R5 transformer adopted only if better outside the CI (and p95 CPU latency < 100 ms)",
-                     f"DistilBERT minus shipped {fmt_diff(d['macro_f1_diff'])}" if d else "-", "macro-F1",
-                     None if d is None else adopted))
+        dl = (lat or {}).get("route_one_message_distilbert")
+        better = bool(d and d["macro_f1_diff"]["ci_low"] > 0)
+        fast = bool(dl and dl["p95_ms"] < 100)
+        measured = (f"DistilBERT minus shipped {fmt_diff(d['macro_f1_diff'])}, p {fmt_p(d['macro_f1_diff']['p_value'])} "
+                    f"(McNemar {fmt_p(d['mcnemar']['p_value'])})" if d else "-")
+        if dl:
+            measured += f"; CPU p95 {dl['p95_ms']:.0f} ms vs {(lat or {})['route_one_message']['p95_ms']:.0f} ms"
+        decision = "adopted" if (better and fast) else "**not adopted** (rule applied: " + (
+            "not better outside the CI" if not better else "too slow on CPU") + ")"
+        rows.append(("R5 transformer adopted only if better outside the CI and p95 CPU latency < 100 ms",
+                     measured, "macro-F1", decision if d else None))
     else:
         rows.append(("R5 transformer adopted only if better outside the CI", "Colab run not done yet", "-", None))
     lad, cmp_ = cx["ladder"], cx["comparisons"]
@@ -122,7 +129,9 @@ def routing_section(rx: dict, shipped_json: dict, distil: dict | None) -> list[s
         "|---|---|---|---|---|---|---|",
     ]
     prev = None
-    for key in rx["order"] + (["gradient_boosting"] if "gradient_boosting" in lad else []):
+    keys = [k for k in rx["order"] if k != "distilbert"] + (["gradient_boosting"] if "gradient_boosting" in lad else [])
+    keys += ["distilbert"] if "distilbert" in rx["order"] else []
+    for key in keys:
         r = lad[key]
         if r.get("skipped"):
             lines.append(f"| {r['rung']} | {r['label']} | - | not run | - | - | {r['note']} |")
@@ -180,6 +189,19 @@ def routing_section(rx: dict, shipped_json: dict, distil: dict | None) -> list[s
         f"| {pci(inv['rewrite']['unchanged'])} | {pci(inv['all']['unchanged'])} | {mft['passed']}/{mft['n']} |",
     ]
     return lines
+
+
+def negation_lines(neg: dict | None) -> list[str]:
+    """Follow-up to the error analysis: is DistilBERT better on negated queries ("non-virtual", "not", "partly")?"""
+    if not neg:
+        return []
+    g, mc = neg["groups"]["with negation word"], neg["mcnemar_distilbert_seed0_vs_shipped_on_negation"]
+    r = neg["groups"]["without"]
+    return ["", f"**Negation check** (`docs/ERROR_ANALYSIS.md`, hypothesis C): on the {g['n']:,} test queries with a negation "
+                f"or limiting word, the shipped router is right {pci(g['shipped_accuracy'])} of the time and DistilBERT "
+                f"{pci(g['distilbert_accuracy_seed0'])} (seed 0; {100 * g['distilbert_accuracy_over_seeds']['mean']:.1f} % "
+                f"± {100 * g['distilbert_accuracy_over_seeds']['std']:.1f} over seeds); McNemar p {fmt_p(mc['p_value'])}. "
+                f"On the other {r['n']:,} queries: {pci(r['shipped_accuracy'])} vs {pci(r['distilbert_accuracy_seed0'])}."]
 
 
 def churn_section(ch: dict, cx: dict, shap: dict | None) -> list[str]:
@@ -272,7 +294,9 @@ def latency_lines(lat: dict | None, http: dict | None) -> list[str]:
     r, c = lat["route_one_message"], lat["churn_one_customer_with_reasons"]
     out = [f"- **Latency** on {hw['cpu']} ({hw['logical_cpus']} logical CPUs), model only: routing one message p50 "
            f"{r['p50_ms']:.1f} ms / p95 {r['p95_ms']:.1f} ms; churn score + reasons for one customer p50 {c['p50_ms']:.1f} ms / "
-           f"p95 {c['p95_ms']:.1f} ms."]
+           f"p95 {c['p95_ms']:.1f} ms."
+           + (f" DistilBERT router on the same CPU: p50 {lat['route_one_message_distilbert']['p50_ms']:.0f} ms / p95 "
+              f"{lat['route_one_message_distilbert']['p95_ms']:.0f} ms." if "route_one_message_distilbert" in lat else "")]
     if http:
         parts = [f"{name}: p50 {v['p50_ms']:.0f} ms, p95 {v['p95_ms']:.0f} ms, {v['requests_per_second']:.0f} req/s, "
                  f"{v['failures']} failures" for name, v in http["endpoints"].items()]
@@ -285,7 +309,7 @@ def latency_lines(lat: dict | None, http: dict | None) -> list[str]:
 def criteria_lines(rows) -> list[str]:
     out = ["", "### 5. Ship criteria (fixed in `docs/PROBLEM.md` before the final runs)", "",
            "| Criterion | Measured | Status |", "|---|---|---|"]
-    out += [f"| {n} | {v} | {mark(ok)} |" for n, v, _, ok in rows]
+    out += [f"| {n} | {v} | {ok if isinstance(ok, str) else mark(ok)} |" for n, v, _, ok in rows]
     return out
 
 
@@ -418,7 +442,8 @@ def build() -> tuple[str, str, str]:
         raise SystemExit(f"results/routing_{rx['shipped']}.json missing: run `python -m bankcx train-router`")
     distil, shap = _load("routing_distilbert"), _load("churn_shap")
     lat, http = _load("latency_inprocess"), _load("latency_http")
-    results = (routing_section(rx, shipped_json, distil) + churn_section(ch, cx, shap) + latency_lines(lat, http)
+    results = (routing_section(rx, shipped_json, distil) + negation_lines(_load("routing_negation"))
+               + churn_section(ch, cx, shap) + latency_lines(lat, http)
                + criteria_lines(ship_criteria(rx, ch, cx, lat)))
     return "\n".join(results), "\n".join(key_figures(rx, ch, cx)), "\n".join(card_section(rx, shipped_json, ch, cx))
 

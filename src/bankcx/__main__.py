@@ -23,6 +23,7 @@ def main(argv: list[str] | None = None) -> int:
     ta = sub.add_parser("train-all", help="download + train-router + train-churn")
     ta.add_argument("--fast", action="store_true", help="router in fast mode")
     sub.add_parser("experiments-routing", help="baseline ladder, CIs, paired tests, ablation, slices, behaviour")
+    sub.add_parser("negation-check", help="error-analysis follow-up: router vs DistilBERT on negated queries")
     sub.add_parser("experiments-churn", help="baseline ladder, seeds, CIs, ablation, slices, leakage audit, drift")
     sub.add_parser("reproduce", help="regenerate every results file and the README tables from raw data")
     sub.add_parser("verify-models", help="check freshly trained models reproduce the committed results/*.json")
@@ -67,6 +68,10 @@ def main(argv: list[str] | None = None) -> int:
         from bankcx.routing import experiments
 
         experiments.run()
+    if a.cmd == "negation-check":
+        from bankcx.routing import negation
+
+        negation.run()
     if a.cmd == "experiments-churn":
         from bankcx.churn import experiments as churn_experiments
 

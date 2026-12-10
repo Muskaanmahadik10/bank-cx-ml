@@ -57,39 +57,39 @@
       "rung": 2,
       "note": "keywords picked by log-odds on training counts",
       "cv_macro_f1": {
-        "mean": 0.41291728050886095,
-        "std": 0.01723250336844521,
+        "mean": 0.41313383596598874,
+        "std": 0.01649333717659845,
         "folds": [
-          0.41353781151140295,
-          0.4393504944069945,
-          0.3882338853034726,
-          0.4210492062913337,
-          0.40241500503110145
+          0.4158107865641718,
+          0.437401972121025,
+          0.3904775898771074,
+          0.4219789514565546,
+          0.39999987981108504
         ]
       },
       "test": {
         "macro_f1": {
-          "value": 0.41368586545982006,
-          "ci_low": 0.3972811015596886,
-          "ci_high": 0.4248331067463869,
+          "value": 0.41336340883294154,
+          "ci_low": 0.39678373351687035,
+          "ci_high": 0.4247729233361892,
           "n_boot": 1000
         },
         "accuracy": {
-          "value": 0.3834415584415584,
-          "ci_low": 0.3665422077922078,
-          "ci_high": 0.4000081168831169,
+          "value": 0.38311688311688313,
+          "ci_low": 0.36558441558441557,
+          "ci_high": 0.39968344155844154,
           "n_boot": 1000
         },
         "macro_f1_dedup": {
-          "value": 0.4040623458940945,
-          "ci_low": 0.3867999897286642,
-          "ci_high": 0.41505552426419556,
+          "value": 0.403805023564452,
+          "ci_low": 0.3865307070347572,
+          "ci_high": 0.415037737562899,
           "n_boot": 1000
         },
         "accuracy_dedup": {
-          "value": 0.3757082152974504,
-          "ci_low": 0.3565775495750708,
-          "ci_high": 0.3944759206798867,
+          "value": 0.37535410764872523,
+          "ci_low": 0.3565686968838527,
+          "ci_high": 0.3937677053824363,
           "n_boot": 1000
         }
       }
@@ -183,39 +183,112 @@
       "rung": 4,
       "skipped": true,
       "note": "not run: boosted trees on ~150k sparse n-gram features x 77 classes are slow and not a standard choice for short-text intent detection"
+    },
+    "distilbert": {
+      "label": "DistilBERT fine-tuned (5 seeds, seed 0 shown)",
+      "rung": 5,
+      "note": "trained on a Colab GPU; see notebooks/finetune_colab.ipynb",
+      "cv_macro_f1": null,
+      "test": {
+        "macro_f1": {
+          "value": 0.9186434208778664,
+          "ci_low": 0.9080580889539112,
+          "ci_high": 0.9276195727335899,
+          "n_boot": 1000
+        },
+        "accuracy": {
+          "value": 0.9185064935064935,
+          "ci_low": 0.9087662337662338,
+          "ci_high": 0.9282467532467532,
+          "n_boot": 1000
+        },
+        "macro_f1_dedup": {
+          "value": 0.9127092723300827,
+          "ci_low": 0.9008284941938276,
+          "ci_high": 0.921698995147029,
+          "n_boot": 1000
+        },
+        "accuracy_dedup": {
+          "value": 0.9125354107648725,
+          "ci_low": 0.9015580736543909,
+          "ci_high": 0.9224504249291785,
+          "n_boot": 1000
+        }
+      },
+      "seeds_test_macro_f1": {
+        "mean": 0.9164272329430059,
+        "std": 0.0027657521315838473,
+        "values": [
+          0.9186434208778664,
+          0.9171644781418767,
+          0.9168845843985693,
+          0.9110635617695869,
+          0.91838011952713
+        ]
+      },
+      "meta": {
+        "settings": {
+          "base_model": "distilbert-base-uncased",
+          "seeds": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "split_seed": 42,
+          "cpu_threads": 4,
+          "val_share": 0.1,
+          "max_length": 64,
+          "batch_size": 32,
+          "epochs": 4,
+          "learning_rate": 5e-05,
+          "weight_decay": 0.01,
+          "warmup_share": 0.06
+        },
+        "train_seconds_per_seed": [
+          70.4,
+          69.0,
+          69.4,
+          69.2,
+          69.3
+        ],
+        "hardware": "GPU: Tesla T4"
+      }
     }
   },
   "order": [
     "majority",
     "keyword_rule",
     "tfidf_linear_svc",
-    "tfidf_logreg"
+    "tfidf_logreg",
+    "distilbert"
   ],
   "comparisons": {
     "keyword_rule_vs_majority": {
       "macro_f1_diff": {
-        "diff": 0.41335286512681974,
-        "ci_low": 0.396899090940749,
-        "ci_high": 0.42442635466178247,
+        "diff": 0.4130304084999412,
+        "ci_low": 0.39650971959869186,
+        "ci_high": 0.4244168279056596,
         "p_value": 0.002,
         "n_boot": 1000
       },
       "mcnemar": {
-        "a_right_b_wrong": 1145,
+        "a_right_b_wrong": 1144,
         "a_wrong_b_right": 4,
         "p_value": 0.0
       }
     },
     "tfidf_linear_svc_vs_keyword_rule": {
       "macro_f1_diff": {
-        "diff": 0.49784581361221963,
-        "ci_low": 0.4843944806380961,
-        "ci_high": 0.5139132560179464,
+        "diff": 0.49816827023909815,
+        "ci_low": 0.48510143720759435,
+        "ci_high": 0.5141634512715272,
         "p_value": 0.002,
         "n_boot": 1000
       },
       "mcnemar": {
-        "a_right_b_wrong": 1644,
+        "a_right_b_wrong": 1645,
         "a_wrong_b_right": 18,
         "p_value": 0.0
       }
@@ -232,6 +305,20 @@
         "a_right_b_wrong": 38,
         "a_wrong_b_right": 28,
         "p_value": 0.2678116648465871
+      }
+    },
+    "distilbert_vs_tfidf_logreg": {
+      "macro_f1_diff": {
+        "diff": 0.00379023303467263,
+        "ci_low": -0.005905397622682137,
+        "ci_high": 0.013835391532304139,
+        "p_value": 0.45,
+        "n_boot": 1000
+      },
+      "mcnemar": {
+        "a_right_b_wrong": 116,
+        "a_wrong_b_right": 104,
+        "p_value": 0.4583954290834458
       }
     }
   },
@@ -260,6 +347,34 @@
         "value": 1.5844155844155843,
         "ci_low": 1.5389610389610389,
         "ci_high": 1.6292370129870128,
+        "n_boot": 1000
+      },
+      "all_manual_minutes": 2.0
+    },
+    "distilbert": {
+      "threshold": 0.57,
+      "coverage": {
+        "value": 0.9266233766233766,
+        "ci_low": 0.9178571428571428,
+        "ci_high": 0.9357142857142857,
+        "n_boot": 1000
+      },
+      "automated_accuracy": {
+        "value": 0.9530483531885073,
+        "ci_low": 0.9455674798283493,
+        "ci_high": 0.9607301679608662,
+        "n_boot": 1000
+      },
+      "expected_minutes": {
+        "value": 0.4077922077922078,
+        "ci_low": 0.36428571428571427,
+        "ci_high": 0.4506655844155844,
+        "n_boot": 1000
+      },
+      "minutes_saved_vs_all_manual": {
+        "value": 1.5922077922077922,
+        "ci_low": 1.5493344155844155,
+        "ci_high": 1.6357142857142857,
         "n_boot": 1000
       },
       "all_manual_minutes": 2.0
@@ -577,17 +692,17 @@
       "tracking",
       "track",
       "recieve",
-      "periodically",
       "courier",
-      "share"
+      "periodically",
+      "route"
     ],
     "exchange_rate": [
       "rates",
       "determine",
       "calculated",
       "decide",
-      "weekdays",
-      "weekends"
+      "factors",
+      "opinion"
     ],
     "terminate_account": [
       "delete",
@@ -595,8 +710,8 @@
       "close",
       "satisfied",
       "dissatisfied",
-      "shut"
+      "providing"
     ]
   },
-  "seconds": 198.0
+  "seconds": 167.0
 }

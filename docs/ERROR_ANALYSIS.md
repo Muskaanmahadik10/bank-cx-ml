@@ -59,18 +59,22 @@ query and its label.
 |---|---|---|---|
 | A. Conflicting or doubtful labels (near-identical training query with the other label) | 5-6 | Measured near-duplicates between train and test (cosine ≥ 0.97) and reported every metric with them removed | 2.3 % of near-duplicates have a different label from their training copy. Removing all near-duplicates lowers macro-F1 from 0.915 to 0.908 (README table). Not fixed: relabelling would mean changing the benchmark |
 | B. Overlapping intents | 7-8 | Confidence threshold chosen by cost | Mostly not fixable by the model. 70 % of errors stay inside the right queue, so the cost is a wrong sub-intent, not a wrong team |
-| C. Negation / modifiers ("non-virtual", "partly") | 4 | Word bigrams (catch "non virtual" only as a pair). See the ablation in the README | Not solved: TF-IDF has no notion of scope. A transformer may help here; the Colab run is pending |
+| C. Negation / modifiers ("non-virtual", "partly") | 4 | Word bigrams (catch "non virtual" only as a pair). See the ablation in the README | Not solved. TF-IDF has no notion of scope. Tested DistilBERT (5 seeds) on the queries with a negation word (README, "Negation check"): slightly higher accuracy, not significant (McNemar), and it fails #6, #7 and #17 in every seed. Contextual embeddings alone do not fix this on 10k training queries |
 | D. Missing information | 3 | Hand-off threshold (0.52, chosen on out-of-fold training predictions) | Only some of these reach a person. Some are confident and wrong (#10, #14). A clarifying question would be the right product fix |
 | E. Typos / odd characters | 2 | Character 2-5-grams next to word n-grams | Behavioural tests: 90 % [87, 93] of predictions survive a random typo (README). Word-only features lose 0.022 macro-F1 (p 0.002); char-only is not significantly worse (-0.005, p 0.14) |
 | F. Several issues in one message | 1 | Nothing | Needs a multi-label design. Out of scope for a single-intent benchmark |
 
-Also tried: a LinearSVC in place of logistic regression. It ties (paired bootstrap and McNemar, README), so the
-simpler, natively probabilistic model was kept.
+Also tried:
+- a LinearSVC in place of logistic regression;
+- a fine-tuned DistilBERT (5 seeds, Colab T4).
+
+Both tie with the shipped model (paired bootstrap and McNemar, README). The simpler, faster, natively
+probabilistic model was kept.
 
 ## What I would do next with a real bank's data
 
 1. Review the conflicting near-duplicate labels with the operations team. Merge or clarify the sibling intents that
    staff can't tell apart either (declined vs failed transfer, verify vs why-verify identity).
 2. Add a "clarify" action for short or under-specified messages (#10, #14) next to the hand-off.
-3. Use the DistilBERT run to test the negation hypothesis directly: compare errors on the queries that contain
-   "non", "not" or "partly".
+3. Negation needs data, not just a bigger model. DistilBERT did not fix it (see above). Collect or write labelled
+   contrast pairs ("virtual card" / "non-virtual card"), and add them as CheckList tests before retraining.
