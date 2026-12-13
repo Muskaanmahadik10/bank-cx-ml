@@ -12,8 +12,8 @@ data is described in [docs/DATASET_CARD.md](docs/DATASET_CARD.md) and the ship c
 |---|---|
 | Task | Classify a short English customer message into 1 of 77 Banking77 intents, then map it to 1 of 7 service queues |
 | Shipped model | TF-IDF (word 1-2-grams + character 2-5-grams) + multinomial logistic regression (C = 30 by 5-fold CV); `models/router_tfidf.joblib` with a `.meta.json` sidecar (version, git commit, data hashes, settings, metrics) |
-| Why this model | It beats the keyword rule by a wide margin. It ties with a calibrated LinearSVC (paired bootstrap and McNemar), and on a tie the plan says to ship the simpler model. Logistic regression gives probabilities directly |
-| Alternative tested | DistilBERT, 5 seeds on a Colab T4 (`notebooks/finetune_colab.ipynb`). It ties with the shipped model (paired bootstrap and McNemar) and is much slower on CPU (p95 69 ms vs 5 ms per message on the i3 laptop), so it is not adopted (ship criterion R5) |
+| Why this model | It beats the keyword rule by a wide margin. No difference from a calibrated LinearSVC was detected (paired bootstrap and McNemar), and when no difference is detected the plan says to ship the simpler model. Logistic regression gives probabilities directly |
+| Alternative tested | DistilBERT, 5 seeds on a Colab T4 (`notebooks/finetune_colab.ipynb`). No difference from the shipped model was detected for any seed (paired bootstrap and McNemar; seed 4, picked on validation, is the one shown and served) and it is much slower on CPU (p95 69 ms vs 5 ms per message on the i3 laptop), so it is not adopted (ship criterion R5) |
 | Training data | Banking77 official training split (10,003 queries), CC BY 4.0 |
 | Evaluation data | Banking77 official test split (3,080 queries, 40 per intent), scored once. Also reported without the 256 test queries that nearly duplicate a training query |
 | Decision rule | Route automatically if top probability ≥ 0.52, otherwise send to human triage. 0.52 minimises expected agent minutes (misroute 6 min, hand-off 2 min, `configs/costs.toml`) on out-of-fold training predictions |
@@ -22,7 +22,7 @@ data is described in [docs/DATASET_CARD.md](docs/DATASET_CARD.md) and the ship c
 
 Known weaknesses ([docs/ERROR_ANALYSIS.md](docs/ERROR_ANALYSIS.md)):
 - Sibling intents that differ by one detail are confused most (pending vs failed transfer, verify identity vs why
-  verify identity). 70 % of errors still reach the right queue.
+  verify identity). 70 % of errors still reach the right queue; of the automatic routes, 95.6 % have the right intent and 99.2 % the right team.
 - Negation ("non-virtual card") is invisible to the bag of n-grams.
 - A few test labels contradict near-identical training queries.
 - The test set is balanced (40 per intent). A real inbox is not, so per-intent precision will change.
@@ -32,7 +32,7 @@ Known weaknesses ([docs/ERROR_ANALYSIS.md](docs/ERROR_ANALYSIS.md)):
 | | |
 |---|---|
 | Task | Probability that a customer closes their account (dataset label `Exited`) |
-| Shipped model | LightGBM, 300 trees. Chosen over logistic regression because its out-of-fold PR-AUC is higher outside the CI. Calibration options were compared by CV Brier score, and "none" was kept. `models/churn_model.joblib` + `.meta.json` |
+| Selected model (demo only, see C5) | LightGBM, 300 trees. Chosen over logistic regression because its out-of-fold PR-AUC is higher outside the CI. Calibration options were compared by CV Brier score, and "none" was kept. `models/churn_model.joblib` + `.meta.json` |
 | Inputs | CreditScore, Geography, Age, Tenure, Balance, NumOfProducts, HasCrCard, IsActiveMember, EstimatedSalary |
 | Not used | Gender (deliberately excluded), surname, customer id, row number (leakage audit in the dataset card) |
 | Data | Churn for Bank Customers, OpenML 43390 (listed as CC0); 10,000 customers, 20.4 % churn; stratified 80/20 split |
@@ -42,7 +42,9 @@ Known weaknesses ([docs/ERROR_ANALYSIS.md](docs/ERROR_ANALYSIS.md)):
 
 **Caveat on timing.** Balance, NumOfProducts and IsActiveMember have no timestamp and may describe the account
 after the customer decided to leave. Without them, PR-AUC drops by about a third (README ablation). A real
-deployment must build these features from data that comes before the prediction date.
+deployment must build these features from data that comes before the prediction date. Until then this model
+fails ship criterion C5 and should not be used for real retention decisions; "shipped" in the generated tables
+means the model the selection rules picked and the demo API serves.
 
 ### Metrics and group checks (generated)
 
@@ -53,7 +55,7 @@ Headline metrics (95 % bootstrap CIs, 1,000 resamples):
 |---|---|---|
 | Router | Test macro-F1 (official / deduplicated split) | 0.915 [0.904, 0.924] / 0.908 [0.897, 0.917] |
 | Router | Share routed automatically at threshold 0.52 | 91.2 % [90.1, 92.2] |
-| Router | Accuracy of automatic routes | 95.6 % [94.9, 96.4] |
+| Router | Automatic routes with the right intent / right service team | 95.6 % [94.9, 96.4] / 99.2 % [98.9, 99.5] |
 | Churn | Hold-out PR-AUC / ROC-AUC | 0.714 [0.675, 0.750] / 0.863 [0.841, 0.884] |
 | Churn | Brier score / expected calibration error | 0.1002 [0.0932, 0.1074] / 0.012 [0.012, 0.030] |
 | Churn | Recall at 10 % false-alarm rate | 0.634 [0.587, 0.686] |

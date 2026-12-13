@@ -57,7 +57,7 @@ query and its label.
 
 | Hypothesis | Share of the 20 | Tried | Result |
 |---|---|---|---|
-| A. Conflicting or doubtful labels (near-identical training query with the other label) | 5-6 | Measured near-duplicates between train and test (cosine ≥ 0.97) and reported every metric with them removed | 2.3 % of near-duplicates have a different label from their training copy. Removing all near-duplicates lowers macro-F1 from 0.915 to 0.908 (README table). Not fixed: relabelling would mean changing the benchmark |
+| A. Conflicting or doubtful labels (near-identical training query with the other label) | 5-6 | Measured near-duplicates between train and test (cosine ≥ 0.97) and reported macro-F1 and the hand-off metrics with them removed | 2.3 % of near-duplicates have a different label from their training copy. Removing all near-duplicates lowers macro-F1 from 0.915 to 0.908 (README table). Not fixed: relabelling would mean changing the benchmark |
 | B. Overlapping intents | 7-8 | Confidence threshold chosen by cost | Mostly not fixable by the model. 70 % of errors stay inside the right queue, so the cost is a wrong sub-intent, not a wrong team |
 | C. Negation / modifiers ("non-virtual", "partly") | 4 | Word bigrams (catch "non virtual" only as a pair). See the ablation in the README | Not solved. TF-IDF has no notion of scope. Tested DistilBERT (5 seeds) on the queries with a negation word (README, "Negation check"): slightly higher accuracy, not significant (McNemar), and it fails #6, #7 and #17 in every seed. Contextual embeddings alone do not fix this on 10k training queries |
 | D. Missing information | 3 | Hand-off threshold (0.52, chosen on out-of-fold training predictions) | Only some of these reach a person. Some are confident and wrong (#10, #14). A clarifying question would be the right product fix |
@@ -68,7 +68,7 @@ Also tried:
 - a LinearSVC in place of logistic regression;
 - a fine-tuned DistilBERT (5 seeds, Colab T4).
 
-Both tie with the shipped model (paired bootstrap and McNemar, README). The simpler, faster, natively
+Neither differs detectably from the shipped model (paired bootstrap and McNemar, README; for DistilBERT, none of the 5 seeds). That is not proof they are equal. The simpler, faster, natively
 probabilistic model was kept.
 
 ## What I would do next with a real bank's data

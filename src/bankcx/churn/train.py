@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import time
 
 import joblib
@@ -21,6 +20,7 @@ from bankcx.artifacts import log_run, write_meta  # noqa: E402
 from bankcx.churn import roi  # noqa: E402
 from bankcx.churn.model import CALIBRATION_METHODS, TARGET, ChurnModel, fit_calibrated, risk_band  # noqa: E402
 from bankcx.data import load_churn  # noqa: E402
+from bankcx.jsonio import write_json
 from bankcx.paths import FIGURES, METRICS, MODELS, ensure_dirs  # noqa: E402
 from bankcx.stats import paired_bootstrap  # noqa: E402
 
@@ -181,7 +181,7 @@ def train(cfg: dict | None = None, campaign: dict | None = None, df: pd.DataFram
         "train_seconds": round(time.time() - t0, 1),
     }
     METRICS.mkdir(parents=True, exist_ok=True)
-    (METRICS / "churn.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    write_json(METRICS / "churn.json", out)
     joblib.dump(models[best], model_path)
     write_meta(model_path, best, {"selection": out["selection_rule"], "excluded_features": cfg["excluded_features"],
                                   "seed": cfg["seed"]}, test[best])

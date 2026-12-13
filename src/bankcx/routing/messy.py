@@ -10,11 +10,10 @@ Scoring:
 
 from __future__ import annotations
 
-import json
-
 import numpy as np
 import pandas as pd
 
+from bankcx.jsonio import write_json
 from bankcx.paths import METRICS, ROOT
 from bankcx.routing.baseline import load_service
 from bankcx.stats import bootstrap_ci
@@ -61,7 +60,7 @@ def run() -> dict:
            "rows": [{"id": int(r.id), "category": r.category, "text": r.text, "acceptable": sorted(r.acceptable),
                      "predicted": r.predicted, "confidence": round(float(r.confidence), 4), "handed_off": bool(hh),
                      "correct_if_auto": bool(cc)} for r, hh, cc in zip(df.itertuples(), h, c, strict=True)]}
-    (METRICS / "routing_messy.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    write_json(METRICS / "routing_messy.json", out)
     o = out["overall"]
     print(f"  messy set (n={o['n']}): hand-off {o['handoff_rate']['value']:.0%}, "
           f"accuracy on auto-routed {o['automated_accuracy']['value']:.0%} ({o['auto_correct']}/{o['auto_routed']})")

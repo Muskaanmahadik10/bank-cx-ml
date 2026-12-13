@@ -7,7 +7,6 @@
 
 from __future__ import annotations
 
-import json
 import platform
 import subprocess
 import time
@@ -15,6 +14,7 @@ import time
 import numpy as np
 import pandas as pd
 
+from bankcx.jsonio import write_json
 from bankcx.paths import METRICS
 
 CUSTOMER = {"CreditScore": 600, "Geography": "Germany", "Gender": "Female", "Age": 52, "Tenure": 3, "Balance": 120000.0,
@@ -80,7 +80,7 @@ def measure_in_process(n: int = 500) -> dict:
     if distil:
         out["route_one_message_distilbert"] = distil
     METRICS.mkdir(parents=True, exist_ok=True)
-    (METRICS / "latency_inprocess.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    write_json(METRICS / "latency_inprocess.json", out)
     print(f"  route p50 {out['route_one_message']['p50_ms']:.1f} ms, p95 {out['route_one_message']['p95_ms']:.1f} ms; "
           f"churn p95 {out['churn_one_customer_with_reasons']['p95_ms']:.1f} ms")
     return out
@@ -117,5 +117,5 @@ def summarise_locust(stats_csv: str, users: int, duration_s: int) -> dict:
                            "requests_per_second": float(r["Requests/s"])}
     out = {"hardware": hardware(), "tool": "locust (headless)", "users": users, "duration_s": duration_s,
            "server": "uvicorn, 1 worker, same machine as the load generator", "endpoints": rows}
-    (METRICS / "latency_http.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    write_json(METRICS / "latency_http.json", out)
     return out

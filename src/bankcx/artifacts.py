@@ -7,7 +7,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import platform
 import subprocess
@@ -16,6 +15,7 @@ from pathlib import Path
 
 from bankcx import __version__
 from bankcx.data import SOURCES
+from bankcx.jsonio import dumps, read_json, write_json
 from bankcx.paths import METRICS, ROOT
 
 
@@ -48,13 +48,13 @@ def write_meta(model_path: Path, name: str, settings: dict, metrics: dict) -> di
         "metrics": metrics,
         "environment": environment(),
     }
-    meta_path(model_path).write_text(json.dumps(meta, indent=2, default=str), encoding="utf-8")
+    write_json(meta_path(model_path), meta)
     return meta
 
 
 def read_meta(model_path: Path) -> dict | None:
     p = meta_path(model_path)
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+    return read_json(p) if p.exists() else None
 
 
 def log_run(kind: str, params: dict, metrics: dict, path: Path | None = None) -> None:
@@ -63,4 +63,4 @@ def log_run(kind: str, params: dict, metrics: dict, path: Path | None = None) ->
     row = {"time_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "kind": kind, "git_commit": git_sha(),
            "params": params, "metrics": metrics, "environment": environment()}
     with open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(row, default=str) + "\n")
+        f.write(dumps(row, indent=None) + "\n")

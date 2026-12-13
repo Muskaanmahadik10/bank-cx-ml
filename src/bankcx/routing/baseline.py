@@ -7,7 +7,6 @@ statistically tied (results/routing_experiments.json) and docs/PROBLEM.md says t
 
 from __future__ import annotations
 
-import json
 import time
 
 import joblib
@@ -23,6 +22,7 @@ from sklearn.svm import LinearSVC
 from bankcx import config
 from bankcx.artifacts import log_run, write_meta
 from bankcx.data import load_banking77
+from bankcx.jsonio import write_json
 from bankcx.paths import METRICS, MODELS, REPORTS, ensure_dirs
 from bankcx.routing import evaluate as ev
 from bankcx.routing.service import RoutingService
@@ -81,7 +81,7 @@ def write_routing_metrics(name, y_test, pred, conf, threshold, extra: dict) -> d
         **extra,
     }
     METRICS.mkdir(parents=True, exist_ok=True)
-    (METRICS / f"routing_{name}.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    write_json(METRICS / f"routing_{name}.json", out)
     pred_dir = REPORTS / "predictions"
     pred_dir.mkdir(parents=True, exist_ok=True)
     pd.DataFrame({"intent": y_test, "predicted": pred, "confidence": np.round(conf, 4)}).to_csv(

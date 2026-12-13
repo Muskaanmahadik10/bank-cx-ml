@@ -39,7 +39,7 @@ training query using cosine similarity on character 3-5-gram TF-IDF vectors (`sr
 | Duplicates inside the training split | 31 |
 | Deduplicated test set | 2,824 queries |
 
-Every routing metric is reported on both the official test split and the deduplicated one. The router is
+Macro-F1 for every ladder rung and the hand-off metrics of the shipped router are reported on both the official test split and the deduplicated one; accuracy, the slices, the behavioural tests and the negation check use the official split only. The router is
 98 % accurate on near-duplicates against 91 % on the rest, so the official test score is a little optimistic.
 
 ## 2. Churn for Bank Customers (churn prediction)

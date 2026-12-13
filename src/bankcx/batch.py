@@ -7,6 +7,7 @@ import pandas as pd
 from bankcx.churn import roi
 from bankcx.churn.model import ChurnModel, risk_band
 from bankcx.routing.service import RoutingService
+from bankcx.schema import check_churn_inputs
 
 
 class InputError(ValueError):
@@ -25,6 +26,9 @@ def score_customers(df: pd.DataFrame, model: ChurnModel, churn_cfg: dict, campai
     check_columns(df, model.input_features)
     if df.empty:
         raise InputError("no rows to score")
+    problems = check_churn_inputs(df)
+    if problems:
+        raise InputError("input outside the training data contract: " + "; ".join(problems))
     p = model.predict_proba(df)
     out = roi.plan(df, p, campaign)
     out.insert(len(df.columns), "churn_probability", p.round(4))

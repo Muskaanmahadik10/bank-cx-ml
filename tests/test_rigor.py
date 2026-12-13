@@ -74,3 +74,46 @@ def test_invariance_runner_on_tiny_router(tiny_router, text_df):
     res = behavior.invariance(tiny_router.model.predict, text_df.text, n_per_type=40)
     assert set(res) == set(behavior.PERTURBATIONS)
     assert np.mean(res["casing"]["unchanged"]) >= 0.9  # char n-grams + lowercasing make casing nearly irrelevant
+
+
+def test_invariance_rejects_invalid_or_missing_predictions():
+    """A predictor that returns None (or too few labels) must fail, not earn 'unchanged' credit (audit BCX-16)."""
+    texts = ["where is my card", "Cancel my transfer please", "I lost my phone!"]
+    with pytest.raises(ValueError, match="invalid predictions"):
+        behavior.invariance(lambda xs: [None] * len(xs), texts, n_per_type=3)
+    with pytest.raises(ValueError, match="predictions for"):
+        behavior.invariance(lambda xs: ["card_arrival"], texts, n_per_type=3)
+    with pytest.raises(ValueError, match="invalid predictions"):
+        behavior.invariance(lambda xs: ["not_an_intent"] * len(xs), texts, n_per_type=3, labels={"card_arrival"})
+
+
+def test_invariance_skips_noop_edits():
+    """Casing on an already lower-case message, or punctuation on one without any, changes nothing: such pairs are
+    reported as no-ops and left out of the share."""
+    texts = ["where is my card", "cancel my transfer please"]  # lower case, no punctuation
+    res = behavior.invariance(lambda xs: ["card_arrival"] * len(xs), texts, n_per_type=2)
+    for name, r in res.items():
+        assert r["n_effective"] + r["n_noop"] == r["n_sampled"] == 2
+        assert len(r["unchanged"]) == r["n_effective"], name
+
+
+def test_typo_leaves_text_alone_when_no_swap_is_possible():
+    assert behavior.typo("a-b-c-d", random.Random(0)) == "a-b-c-d"
+    assert behavior.typo("aaaa", random.Random(0)) == "aaaa"
+
+
+def test_handoff_reports_intent_and_team_accuracy_separately():
+    """Audit BCX-03: a wrong intent inside the right team is not a wrong-team route."""
+    from bankcx.routing.experiments import _handoff
+
+    costs = {"correct_minutes": 0.0, "misroute_minutes": 6.0, "handoff_minutes": 2.0}
+    conf = [0.9, 0.9, 0.9, 0.1]
+    intent_ok = [True, False, False, False]
+    team_ok = [True, True, False, False]
+    h = _handoff(conf, intent_ok, 0.5, costs, team_ok)
+    assert h["n_automatic"] == 3 and h["n_automatic_intent_correct"] == 1 and h["n_automatic_queue_correct"] == 2
+    assert h["coverage"]["value"] == pytest.approx(0.75)
+    assert h["automated_accuracy"]["value"] == pytest.approx(1 / 3)
+    assert h["automated_queue_accuracy"]["value"] == pytest.approx(2 / 3)
+    assert h["expected_minutes"]["value"] == pytest.approx((0 + 6 + 6 + 2) / 4)
+    assert h["expected_minutes_if_only_wrong_team_costs"]["value"] == pytest.approx((0 + 0 + 6 + 2) / 4)

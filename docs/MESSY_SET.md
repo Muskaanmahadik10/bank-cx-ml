@@ -51,7 +51,8 @@ With the shipped router and threshold (`configs/routing.toml`):
 ## What it showed (details in `results/routing_messy.json`)
 
 - The hand-off rate rises from about 9 % on Banking77 to about a third, which is the intended behaviour: the model
-  is less sure, so a person sees more messages.
+  is less sure, so a person sees more messages. This is 52 messages I wrote, chosen to be hard, so the third is
+  not an estimate of the hand-off rate on a real inbox.
 - 8 of 10 out-of-scope messages were handed off. The two that were not: "Your app keeps crashing on my Android
   phone" (sent to `lost_or_stolen_phone`, because of "phone") and "Can you increase my credit limit?" (sent to
   `top_up_limits`, because of "limit"). Both show the model has no "none of the above" class.

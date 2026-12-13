@@ -46,3 +46,35 @@ def test_verify_models_passes_and_fails(tmp_path, monkeypatch):
     assert reproduce.verify(metrics_dir=tmp_path) == 0
     _setup_verify(tmp_path, monkeypatch, router_f1=0.80)
     assert reproduce.verify(metrics_dir=tmp_path) == 1
+
+
+def test_verify_models_rejects_nan_metric(tmp_path, monkeypatch):
+    """A NaN metric used to pass because every comparison with NaN is False (audit BCX-17)."""
+    _setup_verify(tmp_path, monkeypatch, router_f1=float("nan"))  # written as null by the strict writer
+    assert reproduce.verify(metrics_dir=tmp_path) == 1
+    raw = tmp_path / "churn.json"
+    raw.write_text('{"selected_model": "lightgbm/none", "test": {"lightgbm/none": {"roc_auc": NaN, "pr_auc": 0.714}}}')
+    import pytest
+
+    with pytest.raises(ValueError, match="non-standard JSON constant"):
+        reproduce.verify(metrics_dir=tmp_path)
+
+
+def test_strict_json_round_trip(tmp_path):
+    """Undefined values are stored as null, never as bare NaN (audit BCX-11)."""
+    import numpy as np
+
+    from bankcx.jsonio import read_json, write_json
+
+    write_json(tmp_path / "x.json", {"a": float("nan"), "b": [1.0, np.float64("inf")], "c": np.int64(3), "d": np.bool_(True)})
+    text = (tmp_path / "x.json").read_text()
+    assert "NaN" not in text and "Infinity" not in text
+    assert read_json(tmp_path / "x.json") == {"a": None, "b": [1.0, None], "c": 3, "d": True}
+
+
+def test_committed_results_are_strict_json():
+    from bankcx.jsonio import read_json
+    from bankcx.paths import METRICS
+
+    for p in sorted(METRICS.glob("*.json")):
+        read_json(p)  # raises on NaN / Infinity

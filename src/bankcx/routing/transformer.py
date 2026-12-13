@@ -27,6 +27,7 @@ from sklearn.model_selection import train_test_split
 
 from bankcx import config
 from bankcx.data import load_banking77
+from bankcx.jsonio import write_json
 from bankcx.paths import METRICS, MODELS, REPORTS
 from bankcx.routing import evaluate as ev
 
@@ -195,7 +196,7 @@ def train(cfg: dict | None = None, seeds: list[int] | None = None, smoke: bool =
         "train_seconds_per_seed": [r["train_seconds"] for r in per_seed],
         "threshold_source": "10 % validation slice of the training split, cost-minimising (configs/costs.toml)",
     }
-    (metrics_dir / "routing_distilbert.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    write_json(metrics_dir / "routing_distilbert.json", out)
     return out
 
 

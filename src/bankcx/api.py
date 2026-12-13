@@ -18,6 +18,7 @@ from bankcx import __version__, config
 from bankcx.batch import score_customers
 from bankcx.churn.model import ChurnModel
 from bankcx.routing.service import RoutingService
+from bankcx.schema import CHURN_RANGES
 
 
 class RouteRequest(BaseModel):
@@ -46,17 +47,20 @@ class RouteResponse(BaseModel):
 
 
 class Customer(BaseModel):
+    """Bounds come from the training data contract (bankcx.schema.CHURN_RANGES), so the API accepts exactly
+    what training and the batch scorer accept."""
+
     customer_id: str | None = None
-    CreditScore: int = Field(..., ge=300, le=900)
+    CreditScore: int = Field(..., ge=CHURN_RANGES["CreditScore"][0], le=CHURN_RANGES["CreditScore"][1])
     Geography: Literal["France", "Germany", "Spain"]
     Gender: str | None = Field(None, description="Accepted but NOT used by the model")
-    Age: int = Field(..., ge=18, le=100)
-    Tenure: int = Field(..., ge=0, le=50)
-    Balance: float = Field(..., ge=0)
-    NumOfProducts: int = Field(..., ge=1, le=10)
+    Age: int = Field(..., ge=CHURN_RANGES["Age"][0], le=CHURN_RANGES["Age"][1])
+    Tenure: int = Field(..., ge=CHURN_RANGES["Tenure"][0], le=CHURN_RANGES["Tenure"][1])
+    Balance: float = Field(..., ge=CHURN_RANGES["Balance"][0], le=CHURN_RANGES["Balance"][1])
+    NumOfProducts: int = Field(..., ge=CHURN_RANGES["NumOfProducts"][0], le=CHURN_RANGES["NumOfProducts"][1])
     HasCrCard: Literal[0, 1]
     IsActiveMember: Literal[0, 1]
-    EstimatedSalary: float = Field(..., ge=0)
+    EstimatedSalary: float = Field(..., ge=CHURN_RANGES["EstimatedSalary"][0], le=CHURN_RANGES["EstimatedSalary"][1])
 
 
 class ChurnRequest(BaseModel):

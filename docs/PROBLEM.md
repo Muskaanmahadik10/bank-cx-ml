@@ -68,6 +68,20 @@ Cost matrix per customer (`configs/retention_campaign.toml`):
 4. No feature fails the leakage audit (`docs/DATASET_CARD.md`); features that cannot be shown to be known
    before the churn event are flagged, and their removal is reported as an ablation.
 
+## Added after the external audit (13 Dec 2026)
+
+These were added after the results were known, and are marked as such wherever they appear:
+
+- **R1 tie margin.** The original R1 has no margin, so any confidence interval that contains 0 counted as a tie,
+  however wide. The report now calls it a tie only if the lower end is above −0.01 macro-F1; a wider interval is
+  shown as "tie, wide" and fails R1. (The measured interval, [−0.003, +0.008], passes either way.)
+- **C4 is computed.** It used to be marked as met by hand. It is now computed: every identifier has a
+  single-feature AUC within 0.05 of 0.5, and the post-event ablation exists.
+- **C5 (new): features known before the prediction date.** Needed for any real use of the churn model. It is
+  **not met**: the data has no dates.
+- **Wording of R4.** The perturbations are typos, casing, punctuation and a contraction / politeness rewrite (not
+  synonyms, as the list above says). Only edits that change the text are counted.
+
 ## What "good enough" does not mean here
 
 Meeting these criteria means the approach is worth a **pilot** with the bank's own data: routing in suggest

@@ -39,3 +39,28 @@ def test_churn_parity(tiny_churn):
 
     np.testing.assert_allclose(batch.churn_probability, direct, atol=1e-4)
     np.testing.assert_allclose(api_p, direct, atol=1e-4)
+
+
+BOUNDARY_CASES = [("Tenure", 11), ("NumOfProducts", 5), ("Balance", 1e7 + 1), ("EstimatedSalary", 2e7), ("Age", 17)]
+
+
+def test_churn_contract_boundary_api_and_batch(tiny_churn):
+    """Values outside the training ranges are rejected by both the API (422) and the batch scorer (audit BCX-10);
+    the edges of the ranges are accepted by both."""
+    import pytest
+
+    from bankcx.batch import InputError
+    from bankcx.schema import CHURN_RANGES
+
+    base = make_churn_df(1, seed=3).drop(columns="Exited").to_dict(orient="records")[0]
+    client = TestClient(create_app(None, tiny_churn, CHURN_CFG, CAMPAIGN))
+    for col, bad in BOUNDARY_CASES:
+        row = {**base, col: bad}
+        assert client.post("/churn-score", json={"customers": [row]}).status_code == 422, col
+        with pytest.raises(InputError, match=col):
+            score_customers(pd.DataFrame([row]), tiny_churn, CHURN_CFG, CAMPAIGN)
+    for col in ("Tenure", "NumOfProducts", "Age"):
+        for edge in CHURN_RANGES[col]:
+            row = {**base, col: int(edge)}
+            assert client.post("/churn-score", json={"customers": [row]}).status_code == 200, (col, edge)
+            score_customers(pd.DataFrame([row]), tiny_churn, CHURN_CFG, CAMPAIGN)

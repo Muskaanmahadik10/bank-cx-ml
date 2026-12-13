@@ -59,3 +59,29 @@ def test_tables_are_built_from_committed_results(tmp_path, monkeypatch):
 def test_committed_docs_match_results():
     """Same gate as `python -m bankcx report --check` in CI."""
     assert report.main(check=True) == 0
+
+
+def test_ship_criteria_gates_follow_the_evidence():
+    """Audit BCX-09: C4 must fail on a leaking identifier, and R1 must fail on a CI wholly or widely below 0."""
+    import copy
+
+    from bankcx import report
+
+    rx, ch, cx = report._load("routing_experiments"), report._load("churn"), report._load("churn_experiments")
+    lat = report._load("latency_inprocess")
+    status = lambda rows, tag: next(ok for n, _, _, ok in rows if n.startswith(tag))  # noqa: E731
+    base = report.ship_criteria(rx, ch, cx, lat)
+    assert status(base, "C4") is True and status(base, "R1") is True
+    assert status(base, "C5") == "**not met**"
+
+    leaky = copy.deepcopy(cx)
+    leaky["leakage"]["single_feature_roc_auc_train_split"]["CustomerId"] = 0.99
+    assert status(report.ship_criteria(rx, ch, leaky, lat), "C4") is False
+
+    key = next(k for k in rx["comparisons"] if rx["shipped"] in k and "linear_svc" in k)
+    sign = 1 if key.startswith(rx["shipped"]) else -1
+    for lo, hi in ((-0.10, 0.01), (-0.05, -0.01)):  # wide tie, then clearly worse
+        worse = copy.deepcopy(rx)
+        d = worse["comparisons"][key]["macro_f1_diff"]
+        d["ci_low"], d["ci_high"] = (lo, hi) if sign == 1 else (-hi, -lo)
+        assert status(report.ship_criteria(worse, ch, cx, lat), "R1") is False, (lo, hi)

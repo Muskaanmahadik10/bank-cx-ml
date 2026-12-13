@@ -53,7 +53,7 @@
       "why": "Unusual phrasing for a swallowed card. The top guess would have been wrong, so the hand-off saved a misroute."
     },
     {
-      "case": "confident but wrong",
+      "case": "confident, wrong intent, right team",
       "query": "can I have a non virtual card?",
       "true_intent": "order_physical_card",
       "true_queue": "cards",
@@ -75,7 +75,32 @@
           "confidence": 0.003
         }
       ],
-      "why": "Negation: the n-gram features see 'virtual card' and barely weigh 'non' (docs/ERROR_ANALYSIS.md, #6)."
+      "why": "Negation: the n-gram features see 'virtual card' and barely weigh 'non' (docs/ERROR_ANALYSIS.md, #6). Both intents belong to the cards team, so the message still reaches the right people."
+    },
+    {
+      "case": "confident, wrong team",
+      "query": "I cannot find my credit card.",
+      "true_intent": "lost_or_stolen_card",
+      "true_queue": "fraud_and_security",
+      "predicted_intent": "topping_up_by_card",
+      "confidence": 0.8689,
+      "handoff_to_human": false,
+      "route_to": "top_ups",
+      "top_intents": [
+        {
+          "intent": "topping_up_by_card",
+          "confidence": 0.8689
+        },
+        {
+          "intent": "supported_cards_and_currencies",
+          "confidence": 0.0181
+        },
+        {
+          "intent": "top_up_failed",
+          "confidence": 0.018
+        }
+      ],
+      "why": "'credit card' plus 'find' looks like card top-up wording. A possibly lost card goes to the top-ups team instead of fraud and security: the costly kind of error the hand-off cannot catch."
     }
   ]
 }

@@ -30,7 +30,9 @@ def typo(text: str, rng: random.Random) -> str:
         return text
     i = rng.choice(idx)
     w = words[i]
-    letters = [j for j in range(len(w) - 1) if w[j].isalpha() and w[j + 1].isalpha()]
+    letters = [j for j in range(len(w) - 1) if w[j].isalpha() and w[j + 1].isalpha() and w[j] != w[j + 1]]
+    if not letters:  # e.g. "a-b-c-d" or "aaaa": no swap would change the word
+        return text
     j = rng.choice(letters)
     words[i] = w[:j] + w[j + 1] + w[j] + w[j + 2 :]
     return " ".join(words)
@@ -92,27 +94,47 @@ MFT_CASES = [
 ]
 
 
-def invariance(predict, texts, n_per_type: int = 300, seed: int = 7) -> dict:
-    """Share of queries whose predicted intent is unchanged by each perturbation (bootstrap CIs added by caller)."""
+def _checked(predict, texts: list[str], labels: set[str] | None) -> np.ndarray:
+    """Run the predictor and refuse incomplete or out-of-domain output instead of scoring it."""
+    got = list(predict(texts))
+    if len(got) != len(texts):
+        raise ValueError(f"predictor returned {len(got)} predictions for {len(texts)} inputs")
+    bad = [g for g in got if not isinstance(g, str) or (labels is not None and g not in labels)]
+    if bad:
+        raise ValueError(f"predictor returned {len(bad)} invalid predictions, e.g. {bad[:3]!r}")
+    return np.asarray(got, dtype=object)
+
+
+def invariance(predict, texts, n_per_type: int = 300, seed: int = 7, labels=None) -> dict:
+    """Share of queries whose predicted intent is unchanged by each perturbation (bootstrap CIs added by caller).
+
+    Only effective edits count: if a perturbation leaves the text identical (casing on an already lower-case
+    message, punctuation on a message without any), the pair is skipped and reported as a no-op, because an
+    unchanged input trivially keeps its prediction.
+    """
+    labels = set(labels) if labels is not None else None
     rng_sample = np.random.default_rng(seed)
     texts = list(texts)
     sample = [texts[i] for i in rng_sample.choice(len(texts), size=min(n_per_type, len(texts)), replace=False)]
-    base = np.asarray(predict(sample))
+    base = _checked(predict, sample, labels)
     out = {}
     for name, fn in PERTURBATIONS.items():
         rng = random.Random(seed)
         edited = [fn(t, rng) for t in sample]
-        new = np.asarray(predict(edited))
-        same = base == new
-        flips = [{"original": o, "edited": e, "before": str(b), "after": str(a)}
-                 for o, e, b, a, s in zip(sample, edited, base, new, same, strict=True) if not s][:5]
-        out[name] = {"unchanged": same.astype(int).tolist(), "examples_of_flips": flips}
+        effective = np.array([e != t for e, t in zip(edited, sample, strict=True)])
+        idx = np.flatnonzero(effective)
+        new = _checked(predict, [edited[i] for i in idx], labels) if len(idx) else np.asarray([], dtype=object)
+        same = base[idx] == new
+        flips = [{"original": sample[i], "edited": edited[i], "before": str(base[i]), "after": str(a)}
+                 for i, a, s_ in zip(idx, new, same, strict=True) if not s_][:5]
+        out[name] = {"unchanged": same.astype(int).tolist(), "n_sampled": len(sample), "n_effective": int(len(idx)),
+                     "n_noop": int(len(sample) - len(idx)), "examples_of_flips": flips}
     return out
 
 
 def minimum_functionality(predict) -> dict:
     texts, expected = zip(*MFT_CASES, strict=True)
-    got = np.asarray(predict(list(texts)))
+    got = _checked(predict, list(texts), None)
     ok = got == np.asarray(expected)
     return {
         "n": len(ok),

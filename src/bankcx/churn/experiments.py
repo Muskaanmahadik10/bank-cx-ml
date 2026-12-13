@@ -6,7 +6,6 @@ Uses the same stratified 80/20 split and settings as `train.py`. Nothing here ch
 
 from __future__ import annotations
 
-import json
 import time
 
 import numpy as np
@@ -20,6 +19,7 @@ from bankcx.churn import roi
 from bankcx.churn.model import ALL_FEATURES, TARGET, fit_calibrated
 from bankcx.churn.train import ece, load_model, split
 from bankcx.data import load_churn, load_churn_raw
+from bankcx.jsonio import read_json, write_json
 from bankcx.paths import METRICS
 from bankcx.stats import bootstrap_ci, paired_bootstrap
 
@@ -119,7 +119,7 @@ def run(verbose: bool = True) -> dict:
     y, ytr = test_df[TARGET].to_numpy(), train_df[TARGET].to_numpy()
     shipped = load_model()
     shipped_key = f"{shipped.kind}/{shipped.calibrator.method}"
-    churn_json = json.loads((METRICS / "churn.json").read_text(encoding="utf-8"))
+    churn_json = read_json(METRICS / "churn.json")
 
     # ---- ladder -------------------------------------------------------------------------------------------
     lr = fit_calibrated("logreg", train_df, cfg, "none")
@@ -255,7 +255,7 @@ def run(verbose: bool = True) -> dict:
         "shipped": shipped_key, "seconds": round(time.time() - t0, 1),
     }
     METRICS.mkdir(parents=True, exist_ok=True)
-    (METRICS / "churn_experiments.json").write_text(json.dumps(out, indent=2, default=float), encoding="utf-8")
+    write_json(METRICS / "churn_experiments.json", out)
     log_run("churn-experiments", {"seeds": list(SEEDS), "shipped": shipped_key},
             {k: ladder[k]["test"]["pr_auc"]["value"] for k in order})
     return out

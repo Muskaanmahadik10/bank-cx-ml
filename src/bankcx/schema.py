@@ -62,6 +62,30 @@ def check_churn(df: pd.DataFrame, require_target: bool = True) -> list[str]:
     return problems
 
 
+def check_churn_inputs(df: pd.DataFrame) -> list[str]:
+    """Serving-side contract: the same value ranges as training, for the model's input columns (no target;
+    Gender is accepted but not a model input, so it is not required). Used by the batch scorer; the API's
+    pydantic model takes its bounds from CHURN_RANGES too."""
+    problems: list[str] = []
+    for col, (lo, hi) in CHURN_RANGES.items():
+        if col == "Exited" or col not in df.columns:
+            continue
+        if not pd.api.types.is_numeric_dtype(df[col]):
+            problems.append(f"{col}: not numeric")
+            continue
+        n_missing = int(df[col].isna().sum())
+        bad = int(((df[col] < lo) | (df[col] > hi)).sum())
+        if n_missing:
+            problems.append(f"{col}: {n_missing} missing values")
+        if bad:
+            problems.append(f"{col}: {bad} values outside [{lo}, {hi}]")
+    if "Geography" in df.columns:
+        unexpected = sorted(set(df["Geography"].dropna().astype(str)) - CHURN_CATEGORIES["Geography"])
+        if unexpected:
+            problems.append(f"Geography: unexpected categories {unexpected[:5]}")
+    return problems
+
+
 def check_banking77(df: pd.DataFrame) -> list[str]:
     problems: list[str] = []
     if list(df.columns) != ["text", "intent"]:

@@ -7,8 +7,6 @@ not need `shap` at run time; this script also checks that both give the same num
 
 from __future__ import annotations
 
-import json
-
 import matplotlib
 
 matplotlib.use("Agg")
@@ -19,6 +17,7 @@ import pandas as pd  # noqa: E402
 from bankcx import config  # noqa: E402
 from bankcx.churn.train import load_model, split  # noqa: E402
 from bankcx.data import load_churn  # noqa: E402
+from bankcx.jsonio import write_json
 from bankcx.paths import FIGURES, METRICS, ensure_dirs  # noqa: E402
 
 
@@ -71,7 +70,7 @@ def explain(verbose: bool = True) -> dict:
         "max_abs_diff_shap_vs_lightgbm_contrib": max_diff,
         "rows": int(len(test_df)),
     }
-    (METRICS / "churn_shap.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    write_json(METRICS / "churn_shap.json", out)
     if verbose:
         print(importance.round(4).to_string())
         print(f"  max |shap - lightgbm contrib| = {max_diff:.2e}")

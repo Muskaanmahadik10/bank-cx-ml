@@ -1,5 +1,6 @@
 {
   "pattern": "\\b(?:non|not|no|never|partly|partially)\\b|n't|n`t",
+  "served_seed": 4,
   "groups": {
     "with negation word": {
       "n": 673,
@@ -9,10 +10,10 @@
         "ci_high": 0.9153417533432392,
         "n_boot": 1000
       },
-      "distilbert_accuracy_seed0": {
-        "value": 0.9034175334323923,
-        "ci_low": 0.8811292719167905,
-        "ci_high": 0.9257057949479941,
+      "distilbert_accuracy_served_seed": {
+        "value": 0.912332838038633,
+        "ci_low": 0.8900445765230312,
+        "ci_high": 0.9331352154531947,
         "n_boot": 1000
       },
       "distilbert_accuracy_over_seeds": {
@@ -28,10 +29,10 @@
         "ci_high": 0.9306294142085584,
         "n_boot": 1000
       },
-      "distilbert_accuracy_seed0": {
-        "value": 0.9227253842958039,
-        "ci_low": 0.9123390112172829,
-        "ci_high": 0.9335272122974657,
+      "distilbert_accuracy_served_seed": {
+        "value": 0.9202326547569589,
+        "ci_low": 0.9090153718321562,
+        "ci_high": 0.9314499376817615,
         "n_boot": 1000
       },
       "distilbert_accuracy_over_seeds": {
@@ -40,10 +41,17 @@
       }
     }
   },
-  "mcnemar_distilbert_seed0_vs_shipped_on_negation": {
-    "a_right_b_wrong": 31,
-    "a_wrong_b_right": 25,
-    "p_value": 0.5044037600228255
+  "mcnemar_distilbert_served_seed_vs_shipped_on_negation": {
+    "a_right_b_wrong": 33,
+    "a_wrong_b_right": 21,
+    "p_value": 0.13367423536410522
+  },
+  "mcnemar_p_by_seed": {
+    "0": 0.5044037600228255,
+    "1": 0.22032849417661093,
+    "2": 0.49661743531793345,
+    "3": 0.6029232012571504,
+    "4": 0.13367423536410522
   },
   "examples": [
     {

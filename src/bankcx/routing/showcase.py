@@ -7,9 +7,8 @@ Everything shown about them (prediction, confidence, hand-off) comes from the mo
 
 from __future__ import annotations
 
-import json
-
 from bankcx.data import load_banking77
+from bankcx.jsonio import write_json
 from bankcx.paths import METRICS
 from bankcx.routing.baseline import load_service
 from bankcx.routing.queues import queue_for
@@ -17,12 +16,17 @@ from bankcx.routing.queues import queue_for
 CASES = {
     "confident and correct": "Your exchange rate is totally wrong for my card payment",
     "unsure, so handed to a person": "I was retrieving money and my card wouldn't remove.",
-    "confident but wrong": "can I have a non virtual card?",
+    "confident, wrong intent, right team": "can I have a non virtual card?",
+    "confident, wrong team": "I cannot find my credit card.",
 }
 WHY = {
     "confident and correct": "Distinctive wording ('exchange rate', 'card payment') that many training queries share.",
     "unsure, so handed to a person": "Unusual phrasing for a swallowed card. The top guess would have been wrong, so the hand-off saved a misroute.",
-    "confident but wrong": "Negation: the n-gram features see 'virtual card' and barely weigh 'non' (docs/ERROR_ANALYSIS.md, #6).",
+    "confident, wrong intent, right team": "Negation: the n-gram features see 'virtual card' and barely weigh 'non' "
+                                           "(docs/ERROR_ANALYSIS.md, #6). Both intents belong to the cards team, so the "
+                                           "message still reaches the right people.",
+    "confident, wrong team": "'credit card' plus 'find' looks like card top-up wording. A possibly lost card goes to the "
+                             "top-ups team instead of fraud and security: the costly kind of error the hand-off cannot catch.",
 }
 
 
@@ -39,7 +43,7 @@ def run() -> dict:
                      "predicted_intent": r["intent"], "confidence": r["confidence"], "handoff_to_human": r["handoff_to_human"],
                      "route_to": r["route_to"], "top_intents": r["top_intents"], "why": WHY[case]})
     out = {"model": svc.name, "threshold": svc.threshold, "examples": rows}
-    (METRICS / "routing_examples.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    write_json(METRICS / "routing_examples.json", out)
     for r in rows:
         print(f"  {r['case']}: {r['predicted_intent']} ({r['confidence']:.2f}) -> {r['route_to']}")
     return out

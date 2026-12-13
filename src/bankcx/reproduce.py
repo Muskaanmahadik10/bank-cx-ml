@@ -47,17 +47,27 @@ def main() -> int:
     return report_main(check=False)
 
 
+def _compare(problems: list[str], what: str, got, want, tolerance: float) -> None:
+    """A metric passes only if both values are finite numbers within the tolerance (a NaN never passes)."""
+    import math
+
+    if not all(isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v) for v in (got, want)):
+        problems.append(f"{what}: not a finite number (trained {got!r}, committed {want!r})")
+    elif abs(got - want) > tolerance:
+        problems.append(f"{what}: trained {got:.4f}, committed {want:.4f}")
+
+
 def verify(tolerance: float = 0.002, metrics_dir=None) -> int:
     """Check that freshly trained models (e.g. `train-all --fast` in CI or Docker) reproduce the committed results.
 
     Compares each model's metadata sidecar with results/*.json, and the fast-mode settings with the values
     the full run chose. Returns 1 (and prints why) on any mismatch.
     """
-    import json
 
     from bankcx import config
     from bankcx.artifacts import read_meta
     from bankcx.churn import train as churn_train
+    from bankcx.jsonio import read_json
     from bankcx.paths import METRICS
     from bankcx.routing import baseline
 
@@ -65,7 +75,7 @@ def verify(tolerance: float = 0.002, metrics_dir=None) -> int:
     metrics = metrics_dir or METRICS
     cfg = config.load("routing")
     name = baseline.shipped_name(cfg)
-    committed = json.loads((metrics / f"routing_{name}.json").read_text(encoding="utf-8"))
+    committed = read_json(metrics / f"routing_{name}.json")
     if cfg["fast_c"] != committed["best_c"]:
         problems.append(f"configs/routing.toml fast_c={cfg['fast_c']} but the full run chose C={committed['best_c']}")
     if abs(cfg["fast_threshold"] - committed["handoff"]["threshold"]) > 1e-9:
@@ -75,18 +85,14 @@ def verify(tolerance: float = 0.002, metrics_dir=None) -> int:
         print("no router metadata: train first")
         return 1
     for k in ("macro_f1", "accuracy"):
-        got, want = meta["metrics"][k], committed["test"][k]
-        if abs(got - want) > tolerance:
-            problems.append(f"router test {k}: trained {got:.4f}, committed {want:.4f}")
-    churn = json.loads((metrics / "churn.json").read_text(encoding="utf-8"))
+        _compare(problems, f"router test {k}", meta["metrics"].get(k), committed["test"].get(k), tolerance)
+    churn = read_json(metrics / "churn.json")
     cmeta = read_meta(churn_train.MODEL_PATH)
     if cmeta is None:
         print("no churn metadata: train first")
         return 1
     for k in ("roc_auc", "pr_auc"):
-        got, want = cmeta["metrics"][k], churn["test"][churn["selected_model"]][k]
-        if abs(got - want) > tolerance:
-            problems.append(f"churn hold-out {k}: trained {got:.4f}, committed {want:.4f}")
+        _compare(problems, f"churn hold-out {k}", cmeta["metrics"].get(k), churn["test"][churn["selected_model"]].get(k), tolerance)
     for p in problems:
         print("MISMATCH", p)
     if not problems:

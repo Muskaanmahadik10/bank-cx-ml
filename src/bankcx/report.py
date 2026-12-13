@@ -7,7 +7,6 @@ CLIENT_REPORT.md and CARDMETRICS in MODEL_CARD.md (between <!-- TAG:START --> an
 
 from __future__ import annotations
 
-import json
 import re
 import sys
 
@@ -18,6 +17,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from bankcx import config  # noqa: E402
+from bankcx.jsonio import read_json
 from bankcx.paths import FIGURES, METRICS, REPORTS, ROOT  # noqa: E402
 from bankcx.routing.queues import QUEUES, queue_for  # noqa: E402
 from bankcx.stats import fmt_ci, fmt_diff, fmt_p  # noqa: E402
@@ -25,7 +25,7 @@ from bankcx.stats import fmt_ci, fmt_diff, fmt_p  # noqa: E402
 
 def _load(name: str) -> dict | None:
     p = METRICS / f"{name}.json"
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+    return read_json(p) if p.exists() else None
 
 
 def pct(x: float, d: int = 1) -> str:
@@ -64,14 +64,20 @@ def ship_criteria(rx: dict, ch: dict, cx: dict, lat: dict | None) -> list[tuple[
     sign = 1 if lin_key.startswith(shipped) else -1
     lin_low, lin_high = (lin["ci_low"], lin["ci_high"]) if sign == 1 else (-lin["ci_high"], -lin["ci_low"])
     beats_kw = comp[vs_kw_key]["macro_f1_diff"]["ci_low"] > 0  # linear rung vs keyword rule
-    not_worse = lin_high > 0
+    # R1 as written in docs/PROBLEM.md: better outside the CI, otherwise ship the simpler model. "Tie" only when
+    # the CI of the difference contains 0 AND its lower end is above a -0.01 non-inferiority margin (margin added
+    # after the 13 Dec 2026 audit; the original wording had none). A CI wholly below 0 is "worse".
+    margin = -0.01
+    r1_state = "better" if lin_low > 0 else ("worse" if lin_high < 0 else ("tie" if lin_low >= margin else "tie, wide"))
+    r1_ok = beats_kw and r1_state in ("better", "tie")
     h = rx["handoff"][shipped]
     inv, mft = rx["behaviour"]["invariance"]["all"]["unchanged"], rx["behaviour"]["minimum_functionality"]
     rows = [
         ("R1 beats keyword rule and the other linear model outside the CI, else ship the simpler",
          f"{vs_kw_key.split('_vs_')[0]} minus keyword rule {fmt_diff(comp[vs_kw_key]['macro_f1_diff'])}; shipped minus {other_linear} "
-         f"{sign * lin['diff']:+.3f} [{lin_low:+.3f}, {lin_high:+.3f}] (tie -> simpler model shipped)",
-         "macro-F1", beats_kw and not_worse),
+         f"{sign * lin['diff']:+.3f} [{lin_low:+.3f}, {lin_high:+.3f}] ({r1_state}"
+         + ("; the simpler model is kept" if r1_state == "tie" else "") + f"; non-inferiority margin {margin:+.2f}, added after the audit)",
+         "macro-F1", r1_ok),
         ("R2 expected minutes per message below all-manual (CI upper end)",
          f"{fmt_ci(h['expected_minutes'], 2)} vs {costs['handoff_minutes']:.1f}", "minutes",
          h["expected_minutes"]["ci_high"] < costs["handoff_minutes"]),
@@ -88,10 +94,17 @@ def ship_criteria(rx: dict, ch: dict, cx: dict, lat: dict | None) -> list[tuple[
         fast = bool(dl and dl["p95_ms"] < 100)
         measured = (f"DistilBERT minus shipped {fmt_diff(d['macro_f1_diff'])}, p {fmt_p(d['macro_f1_diff']['p_value'])} "
                     f"(McNemar {fmt_p(d['mcnemar']['p_value'])})" if d else "-")
+        by_seed = comp.get("distilbert_vs_shipped_by_seed", {})
+        if by_seed:
+            ds = [v["macro_f1_diff"]["diff"] for v in by_seed.values()]
+            ps = [v["macro_f1_diff"]["p_value"] for v in by_seed.values()]
+            n_better = sum(v["macro_f1_diff"]["ci_low"] > 0 for v in by_seed.values())
+            measured += (f"; across all {len(ds)} seeds Δ {min(ds):+.3f} to {max(ds):+.3f}, p {fmt_p(min(ps))} to "
+                         f"{fmt_p(max(ps))}, {n_better} of {len(ds)} better outside the CI")
         if dl:
             measured += f"; CPU p95 {dl['p95_ms']:.0f} ms vs {(lat or {})['route_one_message']['p95_ms']:.0f} ms"
         decision = "adopted" if (better and fast) else "**not adopted** (rule applied: " + (
-            "not better outside the CI" if not better else "too slow on CPU") + ")"
+            "no difference detected; this is not a test of equivalence" if not better else "too slow on CPU") + ")"
         rows.append(("R5 transformer adopted only if better outside the CI and p95 CPU latency < 100 ms",
                      measured, "macro-F1", decision if d else None))
     else:
@@ -99,6 +112,12 @@ def ship_criteria(rx: dict, ch: dict, cx: dict, lat: dict | None) -> list[tuple[
     lad, cmp_ = cx["ladder"], cx["comparisons"]
     sel = cx["selection_test_oof"]["lightgbm_minus_logreg_oof_pr_auc"]
     ece = lad["lightgbm"]["test"]["ece"]
+    lk = cx["leakage"]
+    id_aucs = [lk["single_feature_roc_auc_train_split"][c] for c in ("RowNumber", "CustomerId")]
+    id_aucs.append(lk["surname_oof_target_encoding_roc_auc"])
+    worst_id = max(abs(x - 0.5) for x in id_aucs)
+    post_key = "possibly post-event (Balance, NumOfProducts, IsActiveMember)"
+    c4_ok = worst_id <= 0.05 and post_key in cx["ablation"]
     camp = cx["campaign_ci"]
     rows += [
         ("C1 beats majority and rule outside the CI; boosting over LR only if better outside the CI",
@@ -113,7 +132,10 @@ def ship_criteria(rx: dict, ch: dict, cx: dict, lat: dict | None) -> list[tuple[
          f"identifiers AUC <= {max(cx['leakage']['single_feature_roc_auc_train_split'][c] for c in ('RowNumber', 'CustomerId')):.3f}, "
          f"surname {cx['leakage']['surname_oof_target_encoding_roc_auc']:.3f}; 3 features flagged, removing them "
          f"{fmt_diff(cx['ablation']['possibly post-event (Balance, NumOfProducts, IsActiveMember)']['delta_vs_full']['pr_auc'])} PR-AUC",
-         "audit", True),
+         "audit", c4_ok),
+        ("C5 (added after the 13 Dec 2026 audit) features known before the prediction date, needed for any real use",
+         "not checkable: the data has no dates, and the three flagged features carry most of the signal", "timing",
+         "**not met**"),
     ]
     return [(n, v, m, ok) for n, v, m, ok in rows]
 
@@ -162,10 +184,22 @@ def routing_section(rx: dict, shipped_json: dict, distil: dict | None) -> list[s
         f"to minimise expected agent minutes with misroute = {costs['misroute_minutes']:g} min, hand-off = "
         f"{costs['handoff_minutes']:g} min):",
         "",
-        "| Routed automatically | Accuracy of automatic routes | Expected minutes per message | Saved vs all-manual triage |",
-        "|---|---|---|---|",
-        f"| {pci(h['coverage'])} | {pci(h['automated_accuracy'])} | {fmt_ci(h['expected_minutes'], 2)} "
-        f"| {fmt_ci(h['minutes_saved_vs_all_manual'], 2)} min |",
+        "| Test split | Routed automatically | Right intent, of automatic routes | Right service team, of automatic routes "
+        "| Expected minutes per message (wrong intent = misroute) | Same, charging only wrong-team routes |",
+        "|---|---|---|---|---|---|",
+    ]
+    for split, hh in (("official", h), ("deduplicated", rx.get("handoff_dedup", {}).get(shipped))):
+        if not hh:
+            continue
+        lines.append(
+            f"| {split} ({hh['n']:,}) | {pci(hh['coverage'])} ({hh['n_automatic']:,}) | {pci(hh['automated_accuracy'])} "
+            f"({hh['n_automatic_intent_correct']:,}) | {pci(hh['automated_queue_accuracy'])} ({hh['n_automatic_queue_correct']:,}) "
+            f"| {fmt_ci(hh['expected_minutes'], 2)} | {fmt_ci(hh['expected_minutes_if_only_wrong_team_costs'], 2)} |")
+    lines += [
+        "",
+        f"All-manual triage is {costs['handoff_minutes']:g} min per message. The cost matrix in `docs/PROBLEM.md` charges "
+        "every wrong intent as a misroute, even when the message reaches the right team, so the main figure is the "
+        "cautious one.",
         "",
         "**Ablation** (shipped classifier, one feature family removed; Δ vs full model on test macro-F1):",
         "",
@@ -181,7 +215,9 @@ def routing_section(rx: dict, shipped_json: dict, distil: dict | None) -> list[s
     lines += [
         "",
         f"**Behavioural tests** (CheckList; {rx['behaviour']['n_per_perturbation']} random test queries per perturbation; "
-        "share whose predicted intent does not change):",
+        "share whose predicted intent does not change, counted only over edits that actually change the text: "
+        + ", ".join(f"{n} {inv[n]['n_effective']}" for n in ("typo", "casing", "punctuation", "rewrite")) + " effective edits). "
+        "Invariance means the prediction did not change, not that it was right:",
         "",
         "| Typo | Casing | Punctuation | Contraction / politeness rewrite | All | Minimum-functionality cases |",
         "|---|---|---|---|---|---|",
@@ -195,13 +231,16 @@ def negation_lines(neg: dict | None) -> list[str]:
     """Follow-up to the error analysis: is DistilBERT better on negated queries ("non-virtual", "not", "partly")?"""
     if not neg:
         return []
-    g, mc = neg["groups"]["with negation word"], neg["mcnemar_distilbert_seed0_vs_shipped_on_negation"]
+    g, mc = neg["groups"]["with negation word"], neg["mcnemar_distilbert_served_seed_vs_shipped_on_negation"]
     r = neg["groups"]["without"]
+    ps = list(neg["mcnemar_p_by_seed"].values())
     return ["", f"**Negation check** (`docs/ERROR_ANALYSIS.md`, hypothesis C): on the {g['n']:,} test queries with a negation "
                 f"or limiting word, the shipped router is right {pci(g['shipped_accuracy'])} of the time and DistilBERT "
-                f"{pci(g['distilbert_accuracy_seed0'])} (seed 0; {100 * g['distilbert_accuracy_over_seeds']['mean']:.1f} % "
-                f"± {100 * g['distilbert_accuracy_over_seeds']['std']:.1f} over seeds); McNemar p {fmt_p(mc['p_value'])}. "
-                f"On the other {r['n']:,} queries: {pci(r['shipped_accuracy'])} vs {pci(r['distilbert_accuracy_seed0'])}."]
+                f"{pci(g['distilbert_accuracy_served_seed'])} (seed {neg['served_seed']}, the served one; "
+                f"{100 * g['distilbert_accuracy_over_seeds']['mean']:.1f} % ± {100 * g['distilbert_accuracy_over_seeds']['std']:.1f} "
+                f"over seeds); McNemar p {fmt_p(mc['p_value'])} (all seeds: {fmt_p(min(ps))} to {fmt_p(max(ps))}). No difference "
+                f"was detected. On the other {r['n']:,} queries: {pci(r['shipped_accuracy'])} vs "
+                f"{pci(r['distilbert_accuracy_served_seed'])}."]
 
 
 def messy_lines(messy: dict | None) -> list[str]:
@@ -278,11 +317,18 @@ def churn_section(ch: dict, cx: dict, shap: dict | None) -> list[str]:
     for name, r in ch["campaign"].items():
         lines.append(f"| {name} | {r['contacted']:.0f} | {r['churners_reached']:.0f} | {money(r['cost'], cur)} "
                      f"| {money(r['net_benefit'], cur)} |")
+    plan_ = ch["campaign"]["model: expected net value"]
+    rnd = ch["campaign"]["random contact (mean of 200 draws)"]
+    fixed_be = _fixed_break_even(ch)
     lines += [
         "",
+        "**All money figures are a simulation**: the costs and the 20 % save rate are assumptions; no campaign was run.",
+        "",
         f"Uncertainty (1,000 bootstrap resamples of the hold-out customers, plan re-made each time): model plan net benefit "
-        f"{mci(camp['net_benefit'], cur)}; gain over random contact of the same size {mci(camp['minus_random_same_size'], cur)}. "
-        f"Break-even save rate: {pct(ch['break_even_save_rate'], 0)}. The save rate is an assumption, not a measurement.",
+        f"{mci(camp['net_benefit'], cur)}; gain over random contact of the same size: point estimate "
+        f"{money(plan_['net_benefit'] - rnd['net_benefit'], cur)}, bootstrap median {mci(camp['minus_random_same_size'], cur)}. "
+        f"Break-even save rate: {pct(fixed_be)} for the plan shown above held fixed; "
+        f"{pct(ch['break_even_save_rate'], 0)} if the call list is re-made for each save rate (1-point grid).",
     ]
     lk, dr = cx["leakage"], cx["drift"]
     post = cx["ablation"]["possibly post-event (Balance, NumOfProducts, IsActiveMember)"]
@@ -318,13 +364,17 @@ def latency_lines(lat: dict | None, http: dict | None) -> list[str]:
         parts = [f"{name}: p50 {v['p50_ms']:.0f} ms, p95 {v['p95_ms']:.0f} ms, {v['requests_per_second']:.0f} req/s, "
                  f"{v['failures']} failures" for name, v in http["endpoints"].items()]
         out.append(f"- **HTTP under load** (Locust, {http['users']} users for {http['duration_s']} s, {http['server']}): "
-                   + "; ".join(parts) + ". Most of the HTTP time under load is queueing: one worker, and the load "
-                   "generator shares the same 2-core CPU. Model-only times are in the line above.")
+                   + "; ".join(parts) + ". These are end-to-end times with the load generator and one server worker "
+                   "on the same 2-core laptop. I did not measure where the extra time goes; queueing behind the single "
+                   "worker is a likely cause, not a measured one. Model-only times are in the line above.")
     return out
 
 
 def criteria_lines(rows) -> list[str]:
-    out = ["", "### 5. Ship criteria (fixed in `docs/PROBLEM.md` before the final runs)", "",
+    out = ["", "### 5. Ship criteria", "",
+           "Written in `docs/PROBLEM.md` after a first exploratory pass (its headline numbers were already known) and "
+           "before the final runs; not pre-registered in the strict sense. The R1 non-inferiority margin and C5 were "
+           "added on 13 Dec 2026 after an external audit, and are marked as such.", "",
            "| Criterion | Measured | Status |", "|---|---|---|"]
     out += [f"| {n} | {v} | {ok if isinstance(ok, str) else mark(ok)} |" for n, v, _, ok in rows]
     return out
@@ -335,22 +385,29 @@ def key_finding(rx: dict, cx: dict, ex: dict | None, messy: dict | None) -> list
     shipped = rx["shipped"]
     h, t = rx["handoff"][shipped], rx["ladder"][shipped]["test"]
     lines = [f"**Key finding.** On the {rx['dedup']['test_rows']:,} Banking77 test queries the router handles "
-             f"**{pci(h['coverage'])}** of messages on its own, at **{pci(h['automated_accuracy'])}** accuracy on that "
-             f"subset, and hands the uncertain rest to a person (confidence below {h['threshold']:.2f}). Routing every message "
-             f"automatically would be right {pci(t['accuracy'])} of the time: the hand-off is what raises the accuracy of "
-             "what goes out unchecked."]
+             f"**{pci(h['coverage'])}** of messages on its own, with the exact intent right on **{pci(h['automated_accuracy'])}** "
+             f"of that subset and the right service team on {pci(h['automated_queue_accuracy'])}, and hands the uncertain rest "
+             f"to a person (confidence below {h['threshold']:.2f}). Routing every message automatically would get the intent "
+             f"right {pci(t['accuracy'])} of the time: the hand-off is what raises the accuracy of what goes out unchecked."]
     if messy:
         m = messy["overall"]
         lines.append(f"On {m['n']} messy self-written messages (typos, two requests in one, out-of-scope, Singlish and "
                      f"Indian/Taiwan-English phrasing; `docs/MESSY_SET.md`) it hands off {pci(m['handoff_rate'], 0)} and is "
-                     f"right on {pci(m['automated_accuracy'], 0)} of the rest: real inboxes will need the person more often.")
+                     f"right on {pci(m['automated_accuracy'], 0)} of the rest. That set is small and written by me, so it shows the "
+                     "hand-off rising on hard wording; it does not estimate the rate on a real inbox.")
     if ex:
         lines += ["", "| Case | Test query | True intent | Model's top guess (confidence) | What happened | Why |",
                   "|---|---|---|---|---|---|"]
         for e in ex["examples"]:
             what = "sent to a person" if e["handoff_to_human"] else f"routed to `{e['route_to']}`"
-            what += " (correct)" if e["predicted_intent"] == e["true_intent"] else (
-                " (would have been wrong)" if e["handoff_to_human"] else " (**wrong**)")
+            if e["handoff_to_human"]:
+                what += " (correct)" if e["predicted_intent"] == e["true_intent"] else " (the top guess would have been wrong)"
+            elif e["predicted_intent"] == e["true_intent"]:
+                what += " (correct)"
+            elif e["route_to"] == e["true_queue"]:
+                what += " (wrong intent, right team)"
+            else:
+                what += f" (**wrong team**; should be `{e['true_queue']}`)"
             lines.append(f"| {e['case']} | {e['query']} | `{e['true_intent']}` | `{e['predicted_intent']}` ({e['confidence']:.2f}) "
                          f"| {what} | {e['why']} |")
     full = cx["ladder"]["lightgbm"]["test"]["pr_auc"]
@@ -360,6 +417,13 @@ def key_finding(rx: dict, cx: dict, ex: dict | None, messy: dict | None) -> list
                   "IsActiveMember may be recorded after the customer decided to leave). The retention ROI is a **simulation** "
                   "with placeholder costs and an assumed save rate, not a measured result."]
     return lines
+
+
+def _fixed_break_even(ch: dict) -> float:
+    """Save rate at which the plan chosen at the assumed save rate has zero net: value scales with the save rate,
+    cost does not (net = s/s0 * value - cost)."""
+    plan_ = ch["campaign"]["model: expected net value"]
+    return plan_["cost"] / ((plan_["net_benefit"] + plan_["cost"]) / ch["campaign_assumptions"]["save_rate"])
 
 
 def key_figures(rx: dict, ch: dict, cx: dict) -> list[str]:
@@ -372,7 +436,8 @@ def key_figures(rx: dict, ch: dict, cx: dict) -> list[str]:
     return [
         f"- **Message routing:** on {rx['dedup']['test_rows']:,} test messages from a public banking dataset, the system "
         f"sorted between **{lo(h['coverage'])} % and {hi(h['coverage'])} %** of messages on its own (95 % range), and "
-        f"**{lo(h['automated_accuracy'])}-{hi(h['automated_accuracy'])} %** of those went to the right request type. The rest, "
+        f"**{lo(h['automated_accuracy'])}-{hi(h['automated_accuracy'])} %** of those got the exact request type right "
+        f"(about {100 * h['automated_queue_accuracy']['value']:.0f} % reached the right team). The rest, "
         "the ones it was unsure about, go to a person.",
         f"- **Agent time:** with our example costs, triage would take about **{h['expected_minutes']['value']:.1f} minutes per "
         f"message** instead of {config.load('costs')['handoff_minutes']:.0f} (range {h['expected_minutes']['ci_low']:.1f}-"
@@ -385,8 +450,9 @@ def key_figures(rx: dict, ch: dict, cx: dict) -> list[str]:
         f"{money(camp['net_benefit']['ci_low'], cur)} to {money(camp['net_benefit']['ci_high'], cur)}), and "
         f"{money(camp['minus_random_same_size']['ci_low'], cur)} to {money(camp['minus_random_same_size']['ci_high'], cur)} more "
         f"than calling the same number of customers at random. This assumes a call keeps "
-        f"{pct(ch['campaign_assumptions']['save_rate'], 0)} of would-be leavers; below about "
-        f"**{pct(ch['break_even_save_rate'], 0)}** it stops paying off.",
+        f"{pct(ch['campaign_assumptions']['save_rate'], 0)} of would-be leavers; the call list as made stops paying off below "
+        f"about **{pct(_fixed_break_even(ch))}** (a smaller list re-made for the lower rate still pays down to "
+        f"{pct(ch['break_even_save_rate'], 0)}).",
     ]
 
 
@@ -398,7 +464,8 @@ def card_section(rx: dict, shipped_json: dict, ch: dict, cx: dict) -> list[str]:
              "| Model | Metric | Value [95 % CI] |", "|---|---|---|",
              f"| Router | Test macro-F1 (official / deduplicated split) | {fmt_ci(t['macro_f1'])} / {fmt_ci(t['macro_f1_dedup'])} |",
              f"| Router | Share routed automatically at threshold {h['threshold']:.2f} | {pci(h['coverage'])} |",
-             f"| Router | Accuracy of automatic routes | {pci(h['automated_accuracy'])} |",
+             f"| Router | Automatic routes with the right intent / right service team | {pci(h['automated_accuracy'])} / "
+             f"{pci(h['automated_queue_accuracy'])} |",
              f"| Churn | Hold-out PR-AUC / ROC-AUC | {fmt_ci(lt['pr_auc'])} / {fmt_ci(lt['roc_auc'])} |",
              f"| Churn | Brier score / expected calibration error | {fmt_ci(lt['brier'], 4)} / {fmt_ci(lt['ece'])} |",
              f"| Churn | Recall at 10 % false-alarm rate | {fmt_ci(lt['recall_at_10pct_fpr'])} |",
@@ -436,12 +503,13 @@ def figures(shipped_json: dict, rx: dict, distil: dict | None) -> None:
     ax.plot(c.coverage, c.accuracy, lw=1.6, label=rx["ladder"][rx["shipped"]]["label"])
     h = shipped_json["handoff"]
     ax.scatter([h["coverage"]], [h["automated_accuracy"]], s=22, zorder=3)
-    for f in sorted((REPORTS / "predictions").glob("routing_distilbert_seed0_test.csv")):
+    seed = int((distil or {}).get("served_seed", 0))
+    for f in sorted((REPORTS / "predictions").glob(f"routing_distilbert_seed{seed}_test.csv")):
         p = pd.read_csv(f)
         from bankcx.routing.evaluate import coverage_curve
 
         dc = coverage_curve(p.confidence, p.predicted == p.intent)
-        ax.plot(dc.coverage, dc.accuracy, lw=1.4, label="DistilBERT (seed 0)")
+        ax.plot(dc.coverage, dc.accuracy, lw=1.4, label=f"DistilBERT (seed {seed}, served)")
     ax.set(xlabel="Share of queries routed automatically", ylabel="Accuracy on those queries",
            title="Coverage vs accuracy (test split); dot = chosen threshold")
     ax.grid(alpha=0.3)

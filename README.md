@@ -11,25 +11,28 @@ It is built on two **public datasets**. There is no real bank or client behind i
 come from placeholder assumptions in `configs/retention_campaign.toml`.
 
 <!-- KEYFINDING:START -->
-**Key finding.** On the 3,080 Banking77 test queries the router handles **91.2 % [90.1, 92.2]** of messages on its own, at **95.6 % [94.9, 96.4]** accuracy on that subset, and hands the uncertain rest to a person (confidence below 0.52). Routing every message automatically would be right 91.5 % [90.5, 92.5] of the time: the hand-off is what raises the accuracy of what goes out unchecked.
-On 52 messy self-written messages (typos, two requests in one, out-of-scope, Singlish and Indian/Taiwan-English phrasing; `docs/MESSY_SET.md`) it hands off 33 % [21, 46] and is right on 86 % [73, 97] of the rest: real inboxes will need the person more often.
+**Key finding.** On the 3,080 Banking77 test queries the router handles **91.2 % [90.1, 92.2]** of messages on its own, with the exact intent right on **95.6 % [94.9, 96.4]** of that subset and the right service team on 99.2 % [98.9, 99.5], and hands the uncertain rest to a person (confidence below 0.52). Routing every message automatically would get the intent right 91.5 % [90.5, 92.5] of the time: the hand-off is what raises the accuracy of what goes out unchecked.
+On 52 messy self-written messages (typos, two requests in one, out-of-scope, Singlish and Indian/Taiwan-English phrasing; `docs/MESSY_SET.md`) it hands off 33 % [21, 46] and is right on 86 % [73, 97] of the rest. That set is small and written by me, so it shows the hand-off rising on hard wording; it does not estimate the rate on a real inbox.
 
 | Case | Test query | True intent | Model's top guess (confidence) | What happened | Why |
 |---|---|---|---|---|---|
 | confident and correct | Your exchange rate is totally wrong for my card payment | `card_payment_wrong_exchange_rate` | `card_payment_wrong_exchange_rate` (0.98) | routed to `payments_and_disputes` (correct) | Distinctive wording ('exchange rate', 'card payment') that many training queries share. |
-| unsure, so handed to a person | I was retrieving money and my card wouldn't remove. | `card_swallowed` | `declined_cash_withdrawal` (0.19) | sent to a person (would have been wrong) | Unusual phrasing for a swallowed card. The top guess would have been wrong, so the hand-off saved a misroute. |
-| confident but wrong | can I have a non virtual card? | `order_physical_card` | `getting_virtual_card` (0.99) | routed to `cards` (**wrong**) | Negation: the n-gram features see 'virtual card' and barely weigh 'non' (docs/ERROR_ANALYSIS.md, #6). |
+| unsure, so handed to a person | I was retrieving money and my card wouldn't remove. | `card_swallowed` | `declined_cash_withdrawal` (0.19) | sent to a person (the top guess would have been wrong) | Unusual phrasing for a swallowed card. The top guess would have been wrong, so the hand-off saved a misroute. |
+| confident, wrong intent, right team | can I have a non virtual card? | `order_physical_card` | `getting_virtual_card` (0.99) | routed to `cards` (wrong intent, right team) | Negation: the n-gram features see 'virtual card' and barely weigh 'non' (docs/ERROR_ANALYSIS.md, #6). Both intents belong to the cards team, so the message still reaches the right people. |
+| confident, wrong team | I cannot find my credit card. | `lost_or_stolen_card` | `topping_up_by_card` (0.87) | routed to `top_ups` (**wrong team**; should be `fraud_and_security`) | 'credit card' plus 'find' looks like card top-up wording. A possibly lost card goes to the top-ups team instead of fraud and security: the costly kind of error the hand-off cannot catch. |
 
 **Churn, read with care.** The churn model ranks well (hold-out PR-AUC 0.714 [0.675, 0.750]), but it drops to 0.475 [0.432, 0.523] without three features whose timing cannot be checked (Balance, NumOfProducts, IsActiveMember may be recorded after the customer decided to leave). The retention ROI is a **simulation** with placeholder costs and an assumed save rate, not a measured result.
 <!-- KEYFINDING:END -->
 
-**Every number in the results section is generated** by `python -m bankcx report` from `results/*.json`, and CI
-fails if the README and the JSON disagree. Every metric has a 95 % bootstrap confidence interval. Model
-comparisons are paired, with p-values.
+**Every number between the generated markers** (the key finding above and the results section) comes from
+`python -m bankcx report` reading `results/*.json`, and CI fails if they disagree. Hand-written text (this page's
+method notes, `docs/`, the résumé bullets) is not regenerated; `tests/test_claims.py` checks its headline numbers
+against the JSON. The headline metrics carry 95 % bootstrap confidence intervals; counts, latency percentiles and
+CV mean ± std do not. Model comparisons are paired, with p-values.
 
 | Document | What it covers |
 |---|---|
-| [docs/PROBLEM.md](docs/PROBLEM.md) | Framing, cost matrix and ship criteria, written before the final runs |
+| [docs/PROBLEM.md](docs/PROBLEM.md) | Framing, cost matrix and ship criteria, written after a first pass and before the final runs |
 | [docs/DATASET_CARD.md](docs/DATASET_CARD.md) | Sources, licences, SHA-256 hashes, schema, train/test near-duplicates, churn leakage audit |
 | [docs/MESSY_SET.md](docs/MESSY_SET.md) | 52 self-written messy messages (typos, two requests, out-of-scope, regional English): how the hand-off copes |
 | [docs/ERROR_ANALYSIS.md](docs/ERROR_ANALYSIS.md) | 20 real misrouted queries, a hypothesis for each, what was tried |
@@ -52,15 +55,18 @@ CI (lint, types, tests, data contract, behavioural tests, smoke training, Docker
 | 3 | TF-IDF + LinearSVC (C=1, calibrated) | 0.900 ± 0.003 | 0.912 [0.901, 0.921] | 0.911 [0.902, 0.922] | 0.905 [0.894, 0.914] | +0.498 [+0.485, +0.514], p 0.002 / < 0.001 |
 | 3 | TF-IDF + logistic regression (C=30) - shipped | 0.901 ± 0.003 | 0.915 [0.904, 0.924] | 0.915 [0.905, 0.925] | 0.908 [0.897, 0.917] | +0.003 [-0.003, +0.008], p 0.256 / 0.268 |
 | 4 | Gradient boosting | - | not run | - | - | not run: boosted trees on ~150k sparse n-gram features x 77 classes are slow and not a standard choice for short-text intent detection |
-| 5 | DistilBERT fine-tuned (5 seeds, seed 0 shown) | test over seeds 0.916 ± 0.003 | 0.919 [0.908, 0.928] | 0.919 [0.909, 0.928] | 0.913 [0.901, 0.922] | +0.004 [-0.006, +0.014], p 0.450 / 0.458 |
+| 5 | DistilBERT fine-tuned (5 seeds; seed 4, picked on validation, shown) | test over seeds 0.916 ± 0.003 | 0.918 [0.908, 0.927] | 0.919 [0.909, 0.928] | 0.913 [0.900, 0.923] | +0.004 [-0.006, +0.013], p 0.418 / 0.444 |
 
 Deduplication: 256 test queries (8.3 %) are near-copies of a training query (character n-gram cosine ≥ 0.97, see `docs/DATASET_CARD.md`); 25 are identical after normalisation.
 
 **Hand-off to a person** (shipped model, threshold 0.520 chosen on out-of-fold training predictions to minimise expected agent minutes with misroute = 6 min, hand-off = 2 min):
 
-| Routed automatically | Accuracy of automatic routes | Expected minutes per message | Saved vs all-manual triage |
-|---|---|---|---|
-| 91.2 % [90.1, 92.2] | 95.6 % [94.9, 96.4] | 0.42 [0.37, 0.46] | 1.58 [1.54, 1.63] min |
+| Test split | Routed automatically | Right intent, of automatic routes | Right service team, of automatic routes | Expected minutes per message (wrong intent = misroute) | Same, charging only wrong-team routes |
+|---|---|---|---|---|---|
+| official (3,080) | 91.2 % [90.1, 92.2] (2,809) | 95.6 % [94.9, 96.4] (2,686) | 99.2 % [98.9, 99.5] (2,787) | 0.42 [0.37, 0.46] | 0.22 [0.19, 0.25] |
+| deduplicated (2,824) | 90.4 % [89.3, 91.4] (2,554) | 95.3 % [94.5, 96.1] (2,435) | 99.1 % [98.8, 99.5] (2,532) | 0.44 [0.40, 0.49] | 0.24 [0.21, 0.27] |
+
+All-manual triage is 2 min per message. The cost matrix in `docs/PROBLEM.md` charges every wrong intent as a misroute, even when the message reaches the right team, so the main figure is the cautious one.
 
 **Ablation** (shipped classifier, one feature family removed; Δ vs full model on test macro-F1):
 
@@ -71,13 +77,13 @@ Deduplication: 256 test queries (8.3 %) are near-copies of a training query (cha
 | word unigrams only | 0.896 [0.884, 0.905] | -0.019 [-0.027, -0.012] | 0.002 |
 | full (word 1-2 + char 2-5) | 0.915 [0.904, 0.924] | - | - |
 
-**Behavioural tests** (CheckList; 300 random test queries per perturbation; share whose predicted intent does not change):
+**Behavioural tests** (CheckList; 300 random test queries per perturbation; share whose predicted intent does not change, counted only over edits that actually change the text: typo 300, casing 293, punctuation 264, rewrite 300 effective edits). Invariance means the prediction did not change, not that it was right:
 
 | Typo | Casing | Punctuation | Contraction / politeness rewrite | All | Minimum-functionality cases |
 |---|---|---|---|---|---|
-| 90.0 % [86.7, 93.3] | 100.0 % [100.0, 100.0] | 98.7 % [97.3, 99.7] | 99.3 % [98.3, 100.0] | 97.0 % [96.0, 98.0] | 28/30 |
+| 90.7 % [87.0, 94.0] | 100.0 % [100.0, 100.0] | 98.5 % [97.0, 99.6] | 99.3 % [98.3, 100.0] | 97.1 % [96.1, 98.0] | 28/30 |
 
-**Negation check** (`docs/ERROR_ANALYSIS.md`, hypothesis C): on the 673 test queries with a negation or limiting word, the shipped router is right 89.5 % [87.1, 91.5] of the time and DistilBERT 90.3 % [88.1, 92.6] (seed 0; 90.6 % ± 0.5 over seeds); McNemar p 0.504. On the other 2,407 queries: 92.0 % [90.9, 93.1] vs 92.3 % [91.2, 93.4].
+**Negation check** (`docs/ERROR_ANALYSIS.md`, hypothesis C): on the 673 test queries with a negation or limiting word, the shipped router is right 89.5 % [87.1, 91.5] of the time and DistilBERT 91.2 % [89.0, 93.3] (seed 4, the served one; 90.6 % ± 0.5 over seeds); McNemar p 0.134 (all seeds: 0.134 to 0.603). No difference was detected. On the other 2,407 queries: 92.0 % [90.9, 93.1] vs 92.0 % [90.9, 93.1].
 
 **Messy messages** (52 self-written, labelled before scoring; `docs/MESSY_SET.md`). Small set, so the intervals are wide:
 
@@ -128,28 +134,33 @@ Assumptions (`configs/retention_campaign.toml`): contact EUR 15, offer EUR 100 a
 | upper bound: knows who will leave | 266 | 266 | EUR 19,950 | EUR 56,680 |
 | random contact (mean of 200 draws) | 266 | 54 | EUR 19,950 | -EUR 8,595 |
 
-Uncertainty (1,000 bootstrap resamples of the hold-out customers, plan re-made each time): model plan net benefit EUR 30,741 [EUR 25,275, EUR 35,990]; gain over random contact of the same size EUR 39,372 [EUR 33,641, EUR 44,858]. Break-even save rate: 3 %. The save rate is an assumption, not a measurement.
+**All money figures are a simulation**: the costs and the 20 % save rate are assumptions; no campaign was run.
+
+Uncertainty (1,000 bootstrap resamples of the hold-out customers, plan re-made each time): model plan net benefit EUR 30,741 [EUR 25,275, EUR 35,990]; gain over random contact of the same size: point estimate EUR 39,336, bootstrap median EUR 39,372 [EUR 33,641, EUR 44,858]. Break-even save rate: 7.9 % for the plan shown above held fixed; 3 % if the call list is re-made for each save rate (1-point grid).
 
 ### 4. Leakage, drift and serving
 
 - **Leakage audit:** identifiers carry no signal (single-feature ROC-AUC RowNumber 0.507, CustomerId 0.508, out-of-fold surname encoding 0.478). Balance, NumOfProducts and IsActiveMember have no timestamp and may be recorded after a customer decided to leave (all 60 customers with 4 products left). Without them PR-AUC is 0.475 [0.432, 0.523]: most of the model's strength depends on features whose timing cannot be checked in this dataset.
 - **Drift stand-in** (no dates in the data): trained on France + Spain only, ROC-AUC 0.854 [0.827, 0.879] on France + Spain vs 0.784 [0.739, 0.825] on Germany, where it predicts 20.4 % churn against 30.0 % actual. Balance PSI 1.90 (> 0.2) would trigger the retraining rule in the model card.
 - **Latency** on 11th Gen Intel(R) Core(TM) i3-1115G4 @ 3.00GHz (4 logical CPUs), model only: routing one message p50 1.9 ms / p95 4.6 ms; churn score + reasons for one customer p50 18.1 ms / p95 25.6 ms. DistilBERT router on the same CPU: p50 52 ms / p95 69 ms.
-- **HTTP under load** (Locust, 10 users for 60 s, uvicorn, 1 worker, same machine as the load generator): /churn-score (1 customer): p50 270 ms, p95 1300 ms, 9 req/s, 0 failures; /route (1 message): p50 37 ms, p95 230 ms, 24 req/s, 0 failures. Most of the HTTP time under load is queueing: one worker, and the load generator shares the same 2-core CPU. Model-only times are in the line above.
+- **HTTP under load** (Locust, 10 users for 60 s, uvicorn, 1 worker, same machine as the load generator): /churn-score (1 customer): p50 270 ms, p95 1300 ms, 9 req/s, 0 failures; /route (1 message): p50 37 ms, p95 230 ms, 24 req/s, 0 failures. These are end-to-end times with the load generator and one server worker on the same 2-core laptop. I did not measure where the extra time goes; queueing behind the single worker is a likely cause, not a measured one. Model-only times are in the line above.
 
-### 5. Ship criteria (fixed in `docs/PROBLEM.md` before the final runs)
+### 5. Ship criteria
+
+Written in `docs/PROBLEM.md` after a first exploratory pass (its headline numbers were already known) and before the final runs; not pre-registered in the strict sense. The R1 non-inferiority margin and C5 were added on 13 Dec 2026 after an external audit, and are marked as such.
 
 | Criterion | Measured | Status |
 |---|---|---|
-| R1 beats keyword rule and the other linear model outside the CI, else ship the simpler | tfidf_linear_svc minus keyword rule +0.498 [+0.485, +0.514]; shipped minus tfidf_linear_svc +0.003 [-0.003, +0.008] (tie -> simpler model shipped) | met |
+| R1 beats keyword rule and the other linear model outside the CI, else ship the simpler | tfidf_linear_svc minus keyword rule +0.498 [+0.485, +0.514]; shipped minus tfidf_linear_svc +0.003 [-0.003, +0.008] (tie; the simpler model is kept; non-inferiority margin -0.01, added after the audit) | met |
 | R2 expected minutes per message below all-manual (CI upper end) | 0.42 [0.37, 0.46] vs 2.0 | met |
 | R3 accuracy of automatic routes, CI lower end >= 90 % | 95.6 % [94.9, 96.4] | met |
-| R4 invariance >= 85 % and minimum functionality >= 90 % | invariance 97.0 % [96.0, 98.0]; MFT 28/30 | met |
-| R5 transformer adopted only if better outside the CI and p95 CPU latency < 100 ms | DistilBERT minus shipped +0.004 [-0.006, +0.014], p 0.450 (McNemar 0.458); CPU p95 69 ms vs 5 ms | **not adopted** (rule applied: not better outside the CI) |
+| R4 invariance >= 85 % and minimum functionality >= 90 % | invariance 97.1 % [96.1, 98.0]; MFT 28/30 | met |
+| R5 transformer adopted only if better outside the CI and p95 CPU latency < 100 ms | DistilBERT minus shipped +0.004 [-0.006, +0.013], p 0.418 (McNemar 0.444); across all 5 seeds Δ -0.004 to +0.004, p 0.418 to 0.686, 0 of 5 better outside the CI; CPU p95 69 ms vs 5 ms | **not adopted** (rule applied: no difference detected; this is not a test of equivalence) |
 | C1 beats majority and rule outside the CI; boosting over LR only if better outside the CI | vs rule +0.270 [+0.232, +0.306] (LR); LightGBM minus LR: out-of-fold +0.032 [+0.023, +0.040], hold-out +0.032 [+0.014, +0.051] | met |
 | C2 calibration: hold-out ECE <= 0.03 | 0.012 [0.012, 0.030] | met |
 | C3 campaign net benefit CI above 0 and above random contact | EUR 30,741 [EUR 25,275, EUR 35,990]; minus random EUR 39,372 [EUR 33,641, EUR 44,858] | met |
 | C4 leakage audit: no identifier leaks; post-event suspects flagged and ablated | identifiers AUC <= 0.508, surname 0.478; 3 features flagged, removing them -0.239 [-0.277, -0.200] PR-AUC | met |
+| C5 (added after the 13 Dec 2026 audit) features known before the prediction date, needed for any real use | not checkable: the data has no dates, and the three flagged features carry most of the signal | **not met** |
 <!-- RESULTS:END -->
 
 All results: `results/*.json`. Every training and experiment run is also appended to `results/runs.jsonl`
@@ -227,7 +238,8 @@ The laptop used for this project has no NVIDIA GPU, so the transformer rung was 
 70 s per seed): `notebooks/finetune_colab.ipynb` runs 5 seeds and downloads `results/routing_distilbert.json` plus
 `reports/predictions/routing_distilbert_seed*_test.csv`. Those files are committed.
 `python -m bankcx experiments-routing`, `negation-check` and `report` turn them into the ladder row, the paired tests
-and the decision under ship criterion R5 (above: a tie, so not adopted).
+and the decision under ship criterion R5 (above: no difference detected for any seed, so not adopted). The ladder
+shows seed 4, the one picked on the validation slice and served; R5 also lists every seed against the shipped model.
 
 The fine-tuned weights (about 270 MB) are not in the repository or the Docker image. With them in
 `models/router_distilbert/`, `$env:BANKCX_ROUTER = "distilbert"` serves DistilBERT from the API instead of TF-IDF.
@@ -235,11 +247,15 @@ The fine-tuned weights (about 270 MB) are not in the repository or the Docker im
 
 ## Method notes
 
-- **Problem first.** `docs/PROBLEM.md` fixes the cost matrix and the ship criteria. The table at the end of the
-  results is computed in code from those criteria.
-- **No test-set tuning.** Banking77's official test split is scored once per model. C is picked by 5-fold CV
-  macro-F1 on the training split. The hand-off threshold minimises expected agent minutes on out-of-fold
-  training predictions. On the churn side, the 20 % hold-out is scored once, after the model choice.
+- **Problem first, with a caveat.** `docs/PROBLEM.md` fixes the cost matrix and the ship criteria. It was written
+  after a first exploratory pass, so the headline numbers were already roughly known; it is not a pre-registration.
+  The table at the end of the results is computed in code from those criteria.
+- **No hyper-parameter or threshold tuning on test data.** C is picked by 5-fold CV macro-F1 on the training split.
+  The hand-off threshold minimises expected agent minutes on out-of-fold training predictions. The DistilBERT
+  seed and threshold come from a validation slice of the training split. On the churn side, the model family is
+  chosen on out-of-fold PR-AUC and the 20 % hold-out is scored once, after that choice. The routing model-family
+  decisions (LR vs LinearSVC, DistilBERT or not) do use paired tests on the official test split, under rules fixed
+  in advance; those test scores are therefore not untouched estimates for the chosen model.
 - **Baseline ladder.** Each rung has to beat the one below it with a paired test. Routing: majority → keyword rule
   (6 log-odds words per intent) → TF-IDF + logistic regression / LinearSVC → DistilBERT. Churn: majority →
   3-flag rule → logistic regression (age spline) → LightGBM. Gradient boosting on 150k sparse n-gram features
@@ -258,7 +274,8 @@ The fine-tuned weights (about 270 MB) are not in the repository or the Docker im
   Customers are called in order of expected net while it is positive and the budget lasts. On the hold-out
   set the realised benefit uses the true label in place of p(churn). The save rate is an assumption: the data
   contains no campaign, so no uplift was measured.
-- **Serving.** Pydantic validation on every field (422 on bad input). Each model file has a `.meta.json`
+- **Serving.** Pydantic validation on every field (422 on bad input), with the same value ranges as the training
+  data contract (`bankcx.schema.CHURN_RANGES`); the batch scorer applies the same check. Each model file has a `.meta.json`
   sidecar with version, git commit, data hashes and metrics, shown at `/health`. Parity tests check that the
   model, the batch scorer and the API give the same numbers.
 
@@ -267,13 +284,19 @@ The fine-tuned weights (about 270 MB) are not in the repository or the Docker im
 - **Banking77 is not a bank's inbox.** The queries are short, single-intent, English and evenly spread over
   77 classes. Real messages are longer, mix several requests, contain account details, and arrive with a very
   uneven class mix. Expect lower accuracy, and re-check the threshold on the client's own data. The small messy
-  set above shows the direction: about a third handed off instead of a tenth. The router also has no
+  set above is consistent with that (about a third handed off instead of a tenth), but it is 52 messages I wrote
+  myself, so it is a stress test, not an estimate for a real inbox. The router also has no
   "none of the above" class; out-of-scope messages are caught only when its confidence happens to be low.
 - **8 % of the test queries nearly duplicate a training query**, so the official test score is slightly
   optimistic. The deduplicated score is reported next to it.
 - **The churn model's strength rests on features of uncertain timing.** Without Balance, NumOfProducts and
   IsActiveMember, PR-AUC falls by about a third. The data has no dates, so I can't show these were known before
   the customer left.
+- **Intent accuracy vs team accuracy.** The 95.6 % is exact-intent accuracy. 99.2 % of the automatic routes reach
+  the right service team; the main cost figure still charges every wrong intent as a misroute, the cautious choice.
+- **The churn model is a modelling exercise, not a deployable model.** Ship criterion C5 (features known before
+  the prediction date) is not met and cannot be checked on this data. "Shipped" in the tables means the model the
+  rules selected and the API serves for the demo, not a model fit for real decisions.
 - **The churn data is small (10,000 rows), anonymous and of unclear origin.** There are no dates, so no
   time-based validation is possible, and drift is only simulated (country shift). The model learns
   associations, not causes. The SHAP reasons explain the score, not why a customer really leaves.

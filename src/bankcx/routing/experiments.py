@@ -8,7 +8,6 @@ are added to the ladder when present.
 
 from __future__ import annotations
 
-import json
 import time
 from pathlib import Path
 
@@ -23,6 +22,7 @@ from sklearn.svm import LinearSVC
 from bankcx import config
 from bankcx.artifacts import log_run
 from bankcx.data import load_banking77
+from bankcx.jsonio import read_json, write_json
 from bankcx.paths import METRICS, REPORTS
 from bankcx.routing import behavior
 from bankcx.routing import evaluate as ev
@@ -61,27 +61,46 @@ def _compare(y_int, a, b, k) -> dict:
     }
 
 
-def _handoff(conf, correct, threshold, costs) -> dict:
+def _handoff(conf, correct, threshold, costs, queue_correct=None) -> dict:
+    """Hand-off economics at a fixed threshold.
+
+    `automated_accuracy` is INTENT accuracy on the automatically routed messages, and the cost charges every wrong
+    intent as a misroute (docs/PROBLEM.md). With `queue_correct`, it also reports service-team accuracy and the
+    cost if only wrong-team routes were charged (a wrong intent inside the right team charged 0 minutes).
+    """
     conf, correct = np.asarray(conf, float), np.asarray(correct, bool)
     auto = lambda c, r: float((c >= threshold).mean())  # noqa: E731
     auto_acc = lambda c, r: float(r[c >= threshold].mean()) if (c >= threshold).any() else np.nan  # noqa: E731
     minutes = lambda c, r: ev.expected_minutes(c, r, threshold, costs)  # noqa: E731
     saving = lambda c, r: costs["handoff_minutes"] - ev.expected_minutes(c, r, threshold, costs)  # noqa: E731
-    return {
+    out = {
         "threshold": threshold,
+        "n": int(len(conf)),
+        "n_automatic": int((conf >= threshold).sum()),
+        "n_automatic_intent_correct": int(correct[conf >= threshold].sum()),
         "coverage": bootstrap_ci(auto, conf, correct),
         "automated_accuracy": bootstrap_ci(auto_acc, conf, correct),
         "expected_minutes": bootstrap_ci(minutes, conf, correct),
         "minutes_saved_vs_all_manual": bootstrap_ci(saving, conf, correct),
         "all_manual_minutes": costs["handoff_minutes"],
     }
+    if queue_correct is not None:
+        q = np.asarray(queue_correct, bool)
+        team_minutes = lambda c, r: float(np.where(c >= threshold, np.where(r, costs["correct_minutes"],  # noqa: E731
+                                                                            costs["misroute_minutes"]),
+                                                   costs["handoff_minutes"]).mean())
+        out["n_automatic_queue_correct"] = int(q[conf >= threshold].sum())
+        out["automated_queue_accuracy"] = bootstrap_ci(auto_acc, conf, q)
+        out["queue_accuracy_all_messages"] = bootstrap_ci(lambda c, r: float(r.mean()), conf, q)
+        out["expected_minutes_if_only_wrong_team_costs"] = bootstrap_ci(team_minutes, conf, q)
+    return out
 
 
 def _load_distilbert() -> tuple[dict | None, list[pd.DataFrame]]:
     p = METRICS / "routing_distilbert.json"
     if not p.exists():
         return None, []
-    meta = json.loads(p.read_text(encoding="utf-8"))
+    meta = read_json(p)
     preds = [pd.read_csv(f) for f in sorted(PRED_DIR.glob("routing_distilbert_seed*_test.csv"))]
     return meta, preds
 
@@ -99,7 +118,7 @@ def run(verbose: bool = True, n_invariance: int = 300) -> dict:
     skf = StratifiedKFold(cfg["cv_folds"], shuffle=True, random_state=cfg["seed"])
 
     SHIPPED = shipped_name(cfg)
-    shipped_json = json.loads((METRICS / f"routing_{SHIPPED}.json").read_text(encoding="utf-8"))
+    shipped_json = read_json(METRICS / f"routing_{SHIPPED}.json")
     shipped_pred = pd.read_csv(PRED_DIR / f"routing_{SHIPPED}_test.csv")
     best_c = shipped_json["best_c"]
 
@@ -136,21 +155,33 @@ def run(verbose: bool = True, n_invariance: int = 300) -> dict:
     distil_meta, distil_preds = _load_distilbert()
     if distil_meta and distil_preds:
         seed_f1 = [ev.macro_f1_int(y_int, ev.encode(p.predicted, classes), k) for p in distil_preds]
-        add("distilbert", f"DistilBERT fine-tuned ({len(distil_preds)} seeds, seed 0 shown)", 5,
-            distil_preds[0].predicted.to_numpy(), None, "trained on a Colab GPU; see notebooks/finetune_colab.ipynb")
+        served = int(distil_meta.get("served_seed", 0))
+        seeds = [int(s_["seed"]) for s_ in distil_meta["per_seed"]]
+        d_sel = distil_preds[seeds.index(served)]
+        add("distilbert", f"DistilBERT fine-tuned ({len(distil_preds)} seeds; seed {served}, picked on validation, shown)", 5,
+            d_sel.predicted.to_numpy(), None,
+            "trained on a Colab GPU; see notebooks/finetune_colab.ipynb. One recipe (no hyper-parameter search), "
+            "while the linear model's C was searched over a small grid")
+        ladder["distilbert"]["served_seed"] = served
         ladder["distilbert"]["seeds_test_macro_f1"] = {"mean": float(np.mean(seed_f1)), "std": float(np.std(seed_f1)),
                                                        "values": seed_f1}
         ladder["distilbert"]["meta"] = {k2: distil_meta.get(k2) for k2 in ("settings", "train_seconds_per_seed", "hardware")}
 
     order = [m for m in ("majority", "keyword_rule", "tfidf_linear_svc", SHIPPED, "distilbert") if m in preds]
     comparisons = {f"{b}_vs_{a}": _compare(y_int, preds[b], preds[a], k) for a, b in zip(order, order[1:], strict=False)}
+    if "distilbert" in preds and distil_meta:  # every seed against the shipped model, so the choice of seed cannot decide the verdict
+        comparisons["distilbert_vs_shipped_by_seed"] = {
+            str(int(s_["seed"])): _compare(y_int, ev.encode(p.predicted, classes), preds[SHIPPED], k)
+            for s_, p in zip(distil_meta["per_seed"], distil_preds, strict=True)}
 
     # economics of the hand-off threshold (shipped model; DistilBERT too if its confidences exist)
-    handoff = {SHIPPED: _handoff(shipped_pred.confidence, shipped_pred.predicted == shipped_pred.intent,
-                                 shipped_json["handoff"]["threshold"], costs)}
+    same_team = np.array([queue_for(t) == queue_for(p_) for t, p_ in zip(shipped_pred.intent, shipped_pred.predicted, strict=True)])
+    thr = shipped_json["handoff"]["threshold"]
+    handoff = {SHIPPED: _handoff(shipped_pred.confidence, shipped_pred.predicted == shipped_pred.intent, thr, costs, same_team)}
+    handoff_dedup = {SHIPPED: _handoff(shipped_pred.confidence[keep], (shipped_pred.predicted == shipped_pred.intent)[keep],
+                                       thr, costs, same_team[keep])}
     if distil_meta and distil_preds and "threshold" in distil_meta:
-        d0 = distil_preds[0]
-        handoff["distilbert"] = _handoff(d0.confidence, d0.predicted == d0.intent, distil_meta["per_seed"][0]["threshold"], costs)
+        handoff["distilbert"] = _handoff(d_sel.confidence, d_sel.predicted == d_sel.intent, distil_meta["threshold"], costs)
 
     # ablation of the shipped feature set (same classifier and C, one feature family removed)
     def svc_with(vec):
@@ -187,11 +218,13 @@ def run(verbose: bool = True, n_invariance: int = 300) -> dict:
     # behavioural tests on the shipped model
     svc = load_service()
     predict = lambda texts: [r["intent"] for r in svc.route(list(texts))]  # noqa: E731
-    inv = behavior.invariance(predict, Xt, n_per_type=n_invariance)
-    inv_summary = {name: {"unchanged": bootstrap_ci(acc, np.array(v["unchanged"])), "examples_of_flips": v["examples_of_flips"]}
+    inv = behavior.invariance(predict, Xt, n_per_type=n_invariance, labels=svc.labels)
+    inv_summary = {name: {"unchanged": bootstrap_ci(acc, np.array(v["unchanged"])), "n_effective": v["n_effective"],
+                          "n_noop": v["n_noop"], "examples_of_flips": v["examples_of_flips"]}
                    for name, v in inv.items()}
     all_unchanged = np.concatenate([np.array(v["unchanged"]) for v in inv.values()])
-    inv_summary["all"] = {"unchanged": bootstrap_ci(acc, all_unchanged)}
+    inv_summary["all"] = {"unchanged": bootstrap_ci(acc, all_unchanged), "n_effective": int(len(all_unchanged)),
+                          "n_noop": int(sum(v["n_noop"] for v in inv.values()))}
     mft = behavior.minimum_functionality(predict)
 
     out = {
@@ -200,6 +233,7 @@ def run(verbose: bool = True, n_invariance: int = 300) -> dict:
         "order": order,
         "comparisons": comparisons,
         "handoff": handoff,
+        "handoff_dedup": handoff_dedup,
         "ablation": ablation,
         "slices": slices,
         "behaviour": {"invariance": inv_summary, "minimum_functionality": mft, "n_per_perturbation": n_invariance},
@@ -208,7 +242,7 @@ def run(verbose: bool = True, n_invariance: int = 300) -> dict:
         "seconds": round(time.time() - t0, 1),
     }
     Path(METRICS).mkdir(parents=True, exist_ok=True)
-    (METRICS / "routing_experiments.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    write_json(METRICS / "routing_experiments.json", out)
     log_run("routing-experiments", {"seed": cfg["seed"], "svc_c": svc_c, "best_c": best_c, "shipped": SHIPPED},
             {m: ladder[m]["test"]["macro_f1"]["value"] for m in order})
     return out
